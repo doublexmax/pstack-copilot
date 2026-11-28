@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { checkBindings, checkStewardContract, REQUIRED_BINDINGS, REQUIRED_STEWARD_PRINCIPLES, REQUIRED_STEWARD_SECTIONS } from './check-context-routing.mjs';
+import { checkBindings, checkJuniorContract, checkStewardContract, REQUIRED_BINDINGS, REQUIRED_STEWARD_PRINCIPLES, REQUIRED_STEWARD_SECTIONS } from './check-context-routing.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -89,6 +89,125 @@ function stewardFixture(t) {
 
 test('the repository satisfies the Steward contract and skill exposure index', () => {
   assert.deepEqual(checkStewardContract(root), []);
+});
+
+const juniorInstructions = 'always-on/copilot-instructions.md';
+const juniorSkill = 'skills/junior/SKILL.md';
+const juniorAgent = 'agents/junior.agent.md';
+
+function juniorFixture(t) {
+  const dir = fixture(t);
+  const principles = REQUIRED_STEWARD_PRINCIPLES.map((slug) => `\`${slug}\``).join(', ');
+  writeFileSync(join(dir, juniorInstructions), 'Invoke the `junior` skill for cross-session coordination.\n');
+  writeFileSync(join(dir, juniorSkill), [
+    '## Supervision skills and principles',
+    'Invoke `how` by name with the `skill` tool.',
+    `Read ${principles}.`,
+    '',
+    '## Direction and fundamentals',
+    'Keep the user\'s decisions.',
+    '',
+    '## Judgment and restraint',
+    'Keep root checks brief.',
+    '',
+    '## Workstream coordination',
+    'Share resolved directions.',
+    '',
+    '## Grounded confidence',
+    'Run at most one follow-up.',
+  ].join('\n'));
+  writeFileSync(join(dir, juniorAgent), [
+    '## Supervision and review skills',
+    '| `how` | Review a decision. |',
+    '',
+    '## Principles',
+    `Read ${principles}.`,
+  ].join('\n'));
+  for (const slug of REQUIRED_STEWARD_PRINCIPLES) {
+    const file = join(dir, 'skills', slug, 'SKILL.md');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `# ${slug}\n`);
+  }
+  return dir;
+}
+
+test('Junior contract accepts the repository and does not require the responsibilities in a set order', (t) => {
+  assert.deepEqual(checkJuniorContract(root), []);
+  const dir = juniorFixture(t);
+  assert.deepEqual(checkJuniorContract(dir), []);
+  const file = join(dir, juniorSkill);
+  const [supervision, ...sections] = readFileSync(file, 'utf8').split(/(?=^## )/m);
+  writeFileSync(file, [supervision, ...sections.reverse()].join('\n'));
+  assert.deepEqual(checkJuniorContract(dir), []);
+});
+
+test('Junior contract requires both files and an always-on mode routing instruction', (t) => {
+  const dir = juniorFixture(t);
+  for (const name of [juniorInstructions, juniorSkill, juniorAgent]) {
+    const file = join(dir, name);
+    const body = readFileSync(file, 'utf8');
+    rmSync(file);
+    assert.deepEqual(checkJuniorContract(dir), [`${name}: missing Junior contract`]);
+    writeFileSync(file, body);
+  }
+  writeFileSync(join(dir, juniorInstructions), 'Invoke the `steward` skill instead of `junior`.\n');
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: missing mode routing reference junior`]);
+});
+
+test('Junior contract rejects sequential headings, framework duplication, and unbounded responsibilities', async (t) => {
+  const cases = [
+    [juniorAgent, 'repeats a standing responsibility', (body) => `${body}\n### Grounded confidence\nVerify again.`,
+      'must remain a routing index instead of duplicating Junior framework sections'],
+    [juniorAgent, 'uses a lifecycle', (body) => `${body}\n## Lifecycle\nRun tasks.`,
+      'must remain a routing index instead of duplicating Junior framework sections'],
+    [juniorSkill, 'uses a phase', (body) => `${body}\n### Phase 1. Start\nWait.`,
+      'must use standing responsibilities instead of sequential headings'],
+    [juniorSkill, 'uses a numbered gate', (body) => `${body}\n## Gate 4. Finish\nWait.`,
+      'must use standing responsibilities instead of sequential headings'],
+    [juniorSkill, 'omits a section', (body) => body.replace('## Direction and fundamentals', '## Scenarios'),
+      'missing required Junior section Direction and fundamentals'],
+    [juniorSkill, 'duplicates a section', (body) => `${body}\n## Judgment and restraint\nCheck the work.`,
+      'duplicate Junior section Judgment and restraint'],
+    [juniorSkill, 'leaves a section empty', (body) => body.replace('Keep root checks brief.', ''),
+      'Junior section Judgment and restraint must not be empty'],
+    ...['user', 'upstream'].map((source) => [
+      juniorSkill, `passes raw ${source} directions`,
+      (body) => body.replace('Share resolved directions.', `Pass verbatim ${source} text.`),
+      'Workstream coordination must pass resolved direction rather than verbatim upstream text',
+    ]),
+    [juniorSkill, 'does not bound root work', (body) => body.replace('Keep root checks brief.', 'Keep root work unconstrained.'),
+      'Judgment and restraint must bound root work'],
+    [juniorSkill, 'allows unbounded critic reruns', (body) => body.replace('Run at most one follow-up.', 'Rerun the critic if deliverables change.'),
+      'Grounded confidence must bound alignment-critic reruns'],
+  ];
+  for (const [name, title, alter, message] of cases) {
+    await t.test(title, (t) => {
+      const dir = juniorFixture(t);
+      const file = join(dir, name);
+      writeFileSync(file, alter(readFileSync(file, 'utf8')));
+      assert.deepEqual(checkJuniorContract(dir), [`${name}: ${message}`]);
+    });
+  }
+});
+
+test('Junior supervision indexes must agree and preserve the required principles', (t) => {
+  const dir = juniorFixture(t);
+  const agent = join(dir, juniorAgent);
+  const skill = join(dir, juniorSkill);
+  const agentBody = readFileSync(agent, 'utf8');
+  const skillBody = readFileSync(skill, 'utf8');
+  writeFileSync(agent, agentBody.replace('| `how` | Review a decision. |\n', ''));
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: missing Junior skill how referenced by ${juniorSkill}`]);
+  writeFileSync(agent, agentBody.replace('| `how` | Review a decision. |', '| `junior` | Start Junior. |\n$&'));
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: Supervision index must not expose junior`]);
+  writeFileSync(agent, agentBody);
+  writeFileSync(skill, skillBody.replace('Invoke `how` by name with the `skill` tool.\n', '')
+    .replace('Run at most one follow-up.', 'Use [how](../how/SKILL.md). Run at most one follow-up.'));
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorSkill}: missing Junior skill how exposed by ${juniorAgent}`]);
+  const principle = 'principle-boundary-discipline';
+  writeFileSync(agent, agentBody.replace(`\`${principle}\`, `, ''));
+  writeFileSync(skill, skillBody.replace(`\`${principle}\`, `, ''));
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: missing required Junior principle ${principle}`]);
 });
 
 test('Steward contract fixtures enforce unordered non-empty sections and index-only agent headings', async (t) => {
@@ -391,19 +510,23 @@ test('a complete package binds every required workflow and a missing binding fai
   assert.deepEqual(checkBindings(dir), ['skills/how/SKILL.md: delegation must bind the canonical context-routing skill']);
 });
 
-test('steward requires its root agent and canonical skill binding', (t) => {
-  const dir = fixture(t);
-  assert.deepEqual(checkBindings(dir), []);
-  const agent = join(dir, 'agents', 'steward.agent.md');
-  rmSync(agent);
-  assert.deepEqual(checkBindings(dir), ['agents/steward.agent.md: missing required context binding']);
-  writeFileSync(agent, 'Before each delegate invoke the `context-routing` skill with the `skill` tool.\n');
-  const skill = join(dir, 'skills', 'steward', 'SKILL.md');
-  writeFileSync(skill, 'Before delegation invoke the `context-routing` skill with the `skill` tool.\n');
-  assert.deepEqual(checkBindings(dir), ['skills/steward/SKILL.md: delegation must bind the canonical context-routing skill']);
-  writeFileSync(skill, 'Before delegation invoke [context-routing](../context-routing/SKILL.md).\n');
-  assert.deepEqual(checkBindings(dir), []);
-});
+for (const mode of ['steward', 'junior']) {
+  test(`${mode} requires its root agent and canonical skill binding`, (t) => {
+    const dir = fixture(t);
+    assert.deepEqual(checkBindings(dir), []);
+    const agent = join(dir, 'agents', `${mode}.agent.md`);
+    rmSync(agent);
+    assert.deepEqual(checkBindings(dir), [`agents/${mode}.agent.md: missing required context binding`]);
+    writeFileSync(agent, 'Before each delegate invoke the `context-routing` skill with the `skill` tool.\n');
+    const skill = join(dir, 'skills', mode, 'SKILL.md');
+    rmSync(skill);
+    assert.deepEqual(checkBindings(dir), [`skills/${mode}/SKILL.md: missing required context binding`]);
+    writeFileSync(skill, 'Before delegation invoke the `context-routing` skill with the `skill` tool.\n');
+    assert.deepEqual(checkBindings(dir), [`skills/${mode}/SKILL.md: delegation must bind the canonical context-routing skill`]);
+    writeFileSync(skill, 'Before delegation invoke [context-routing](../context-routing/SKILL.md).\n');
+    assert.deepEqual(checkBindings(dir), []);
+  });
+}
 
 test('a new standalone delegating skill cannot bypass the contract registry', (t) => {
   const dir = fixture(t);

@@ -30,6 +30,8 @@ const ownedAgentSignatures = {
     && text.includes('Yes... Ha ha ha... Yes!'),
   'double.agent.md': (text) => hasAgentFrontmatterName(text, 'double')
     && text.includes('Invoke the `double` skill'),
+  'junior.agent.md': (text) => hasAgentFrontmatterName(text, 'junior')
+    && text.includes('Invoke the `junior` skill'),
   'poteto-worker.agent.md': (text) => hasAgentFrontmatterName(text, 'poteto-worker')
     && text.includes('`poteto-mode`'),
   'poteto.agent.md': (text) => hasAgentFrontmatterName(text, 'poteto')

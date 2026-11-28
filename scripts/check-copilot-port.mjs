@@ -53,7 +53,7 @@ const FOREIGN_TOKENS = [
 const TOKEN_ROOTS = ['skills', 'agents', 'docs'];
 
 const UPSTREAM_MAPPING_DOCS = new Set(['docs/upstream-sync.md']);
-const LOCAL_GUIDE_DOCS = new Set(['docs/guide/11-steward.md']);
+const LOCAL_GUIDE_DOCS = new Set(['docs/guide/11-steward.md', 'docs/guide/12-junior.md']);
 
 const violations = [];
 

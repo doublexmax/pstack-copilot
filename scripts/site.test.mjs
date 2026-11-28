@@ -71,13 +71,20 @@ test('README links to the public project overview', () => {
   assert.ok(readme.includes(`](${canonical})`));
 });
 
-test('README introduces Steward and links its guide before direct usage', () => {
+test('README introduces Steward and Junior and links their guides before direct usage', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const steward = readme.search(/^## steward supervisor\r?$/m);
+  const junior = readme.search(/^## junior coordinator\r?$/m);
   const usage = readme.search(/^## usage\r?$/m);
   assert.ok(steward >= 0, 'Missing Steward supervisor section');
-  assert.ok(usage > steward, 'Usage must follow the Steward supervisor section');
-  assert.match(readme.slice(steward, usage), /\]\(\.\/docs\/guide\/11-steward\.md\)/);
+  assert.ok(junior > steward && usage > junior, 'Junior must follow Steward and precede usage');
+  assert.match(readme.slice(steward, junior), /\]\(\.\/docs\/guide\/11-steward\.md\)/);
+  const coordination = readme.slice(junior, usage);
+  assert.match(coordination, /\]\(\.\/docs\/guide\/12-junior\.md\)/);
+  assert.ok([...coordination.matchAll(/^\/junior .+/gm)].length >= 2, 'Missing Junior prompts');
+  assert.match(readme, /\[Steward guide\]\(\.\/docs\/guide\/11-steward\.md\)\r?\n\| \[Junior guide\]\(\.\/docs\/guide\/12-junior\.md\)/);
+  const examples = readme.match(/<summary>all the examples<\/summary>([\s\S]*?)<\/details>/)?.[1];
+  assert.match(examples ?? '', /^junior:\s+\/junior /m);
 });
 
 test('README inventory matches the skill, playbook, principle, and agent files', () => {
@@ -100,11 +107,15 @@ test('README inventory matches the skill, playbook, principle, and agent files',
   }
 });
 
-test('README all-skills table exposes the Steward skill', () => {
+test('README all-skills table exposes the Steward and Junior skills', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const table = readme.match(/<summary>all skills<\/summary>([\s\S]*?)<\/details>/)?.[1];
   assert.ok(table, 'Missing all-skills table');
-  assert.match(table, /^\| \[`\/steward`\]\(\.\/skills\/steward\/SKILL\.md\) \|/m);
+  const rows = table.split(/\r?\n/);
+  for (const slug of ['steward', 'junior']) {
+    assert.ok(rows.some((row) => row.startsWith(`| [\`/${slug}\`](./skills/${slug}/SKILL.md) |`)),
+      `Missing /${slug} skill`);
+  }
 });
 
 test('guide overview covers stepping above poteto-mode with Steward', () => {
@@ -115,6 +126,7 @@ test('guide overview covers stepping above poteto-mode with Steward', () => {
   assert.match(guide, /poteto-worker/);
   assert.match(guide, /skip steward/);
   assert.match(guide, /\]\(\.\/11-steward\.md\)/);
+  assert.match(guide, /\]\(\.\/12-junior\.md\)/);
   for (const [, target] of guide.matchAll(/\]\((\.[^)#]+)\)/g)) {
     assert.ok(existsSync(new URL(target, guideUrl)), `Missing guide link target: ${target}`);
   }
@@ -144,6 +156,7 @@ test('Steward guide explains coordination and gives commands to copy', () => {
   }
   assert.ok(examples.some((line) => line.startsWith('/steward ')), 'Missing a Steward handoff prompt');
   assert.match(guide, /\]\(\.\/README\.md\)/);
+  assert.match(guide, /\]\(\.\/12-junior\.md\)/);
   for (const [, target] of guide.matchAll(/\]\(([^)\s]+)\)/g)) {
     const url = new URL(target, guideUrl);
     if (url.protocol === 'file:') {
@@ -152,11 +165,43 @@ test('Steward guide explains coordination and gives commands to copy', () => {
   }
 });
 
-test('README custom additions include Steward alongside Double', () => {
+test('Junior guide explains cross-session coordination and gives commands to copy', () => {
+  const guideUrl = new URL('../docs/guide/12-junior.md', import.meta.url);
+  const guide = readFileSync(guideUrl, 'utf8');
+  const lines = guide.split(/\r?\n/);
+  assert.equal(lines[0], '# Coordinate related workstreams with `/junior`');
+  for (const section of ['Choose the right layer', 'How Junior works', 'Examples', 'Switch layers cleanly']) {
+    assert.ok(lines.includes(`## ${section}`), `Missing Junior guide section: ${section}`);
+  }
+  for (const responsibility of ['Direction and fundamentals', 'Judgment and restraint', 'Workstream coordination', 'Grounded confidence']) {
+    assert.ok(lines.includes(`### ${responsibility}`), `Missing Junior responsibility: ${responsibility}`);
+  }
+  assert.match(guide, /^```mermaid\r?$/m);
+  const examples = [...guide.matchAll(/^```(?:bash|text)\r?\n([\s\S]*?)^```\r?$/gm)]
+    .flatMap(([, example]) => example.trimEnd().split(/\r?\n/));
+  for (const command of [
+    'copilot --agent junior', 'pstack --agent junior', '/junior', '/steward', '/poteto-mode', 'skip junior', 'skip junior mode',
+  ]) {
+    assert.ok(examples.includes(command), `Missing Junior command example: ${command}`);
+  }
+  assert.ok(examples.filter((line) => line.startsWith('/junior ')).length >= 2, 'Missing Junior prompts');
+  const targets = [...guide.matchAll(/\]\(([^)\s]+)\)/g)].map(([, target]) => target);
+  for (const target of ['./README.md', './02-poteto-mode.md', './11-steward.md', '../../skills/junior/SKILL.md']) {
+    assert.ok(targets.includes(target), `Missing Junior guide link: ${target}`);
+  }
+  for (const target of targets) {
+    const url = new URL(target, guideUrl);
+    if (url.protocol === 'file:') {
+      assert.ok(existsSync(url), `Missing Junior guide link target: ${target}`);
+    }
+  }
+});
+
+test('README custom additions include Double, Steward, and Junior', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const additions = readme.match(/(?:^|\n)### custom additions\r?\n([\s\S]*?)(?:\r?\n#{1,3} |$)/)?.[1];
   assert.ok(additions, 'Missing custom additions section');
-  for (const slug of ['double', 'steward']) {
+  for (const slug of ['double', 'steward', 'junior']) {
     assert.match(additions, new RegExp(`\\[\`?${slug}\`?\\]\\(\\./agents/${slug}\\.agent\\.md\\)`));
     assert.ok(additions.includes(`[\`/${slug}\`](./skills/${slug}/SKILL.md)`), `Missing /${slug} custom addition`);
   }
@@ -173,7 +218,7 @@ test('each section labels itself with its own heading', () => {
   }
 });
 
-test('navigation and introduction lead to supervision and alignment before installation', () => {
+test('navigation and introduction link to supervision and alignment before installation', () => {
   const nav = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
   const intro = html.match(/<p class="intro">([\s\S]*?)<\/p>/)[1];
   for (const id of ['double', 'steward']) {
@@ -182,7 +227,7 @@ test('navigation and introduction lead to supervision and alignment before insta
     assert.ok(html.indexOf(`id="${id}"`) < html.indexOf('id="install"'));
   }
   const description = html.match(/<meta name="description" content="([^"]+)">/)[1];
-  assert.doesNotMatch(`${description} ${nav} ${intro}`.replace(/<[^>]*>/g, ''), /\b(?:double|steward)\b/i);
+  assert.doesNotMatch(`${description} ${nav} ${intro}`.replace(/<[^>]*>/g, ''), /\b(?:double|steward|junior)\b/i);
   const workflows = html.match(/<section aria-labelledby="workflows">([\s\S]*?)<\/section>/)[1];
   assert.match(workflows, /class="eyebrow">Adapted from upstream/);
 });
@@ -191,6 +236,7 @@ test('capability sections send readers to detailed README instructions', () => {
   for (const [section, anchor] of [
     ['double', 'double-supervisor'],
     ['steward', 'steward-supervisor'],
+    ['steward', 'junior-coordinator'],
     ['examples', 'attach-double'],
   ]) {
     const body = html.match(new RegExp(`<section aria-labelledby="${section}">([\\s\\S]*?)</section>`))?.[1];

@@ -8,19 +8,17 @@ own worker team.
 [Project overview and quick start](https://doublexmax.github.io/pstack-copilot/)
 | [Full guide](./docs/guide/README.md)
 | [Steward guide](./docs/guide/11-steward.md)
+| [Junior guide](./docs/guide/12-junior.md)
 
-a port of [pstack](https://github.com/cursor/plugins/tree/main/pstack) by
-[poteto](https://x.com/poteto), rewritten to run on the github copilot
-app. 54 skills, 23 playbooks, 24 principles, and 5 agents. MIT, same license as upstream.
+A port of [pstack](https://github.com/cursor/plugins/tree/main/pstack) by
+[poteto](https://x.com/poteto) for GitHub Copilot.
+55 skills, 23 playbooks, 24 principles, and 6 agents. MIT, same license as upstream.
 
-this is not a mirror. the cursor plugin manifest, the `/add-plugin` install path,
-the event-triggered automations, and the graphite stacking layer are all gone.
-copilot equivalents took their place. this port also adds outcome alignment and
-consistent supervision through [steward](#steward-supervisor) and
-[double](#double-supervisor), created by
-[@doublexmax](https://github.com/doublexmax) for `pstack-copilot`.
-neither is available in upstream `cursor/plugins` `pstack`. see
-[what changed](#what-changed-from-upstream).
+This port replaces the upstream installation, scheduling, and stacking tools
+with Copilot equivalents. It adds [steward](#steward-supervisor),
+[junior](#junior-coordinator), and [double](#double-supervisor), created by
+[@doublexmax](https://github.com/doublexmax) for `pstack-copilot`. See
+[what changed from upstream](#what-changed-from-upstream).
 
 there's a growing sense that ai writes too much slop code. throughput without
 quality just ships twenty slop diffs faster. if you want to scale agents, each
@@ -34,14 +32,15 @@ panels, and verification against the real artifact. every
 [`poteto-worker`](./agents/poteto-worker.agent.md) runs that same contract on
 its slice, so parallelism scales rigor instead of slop.
 
-**`steward` is the highest layer of value, operating above `poteto-mode`.**
-clean, verified code on the wrong problem still misses the mark. once
-`poteto-mode` makes individual worker slices trustworthy,
-[`/steward`](./skills/steward/SKILL.md) moves you up from task execution to
-outcome ownership. you bring the goal, and steward gathers domain and repository
-context up front, flags missing inputs or tool limits early, and directs its own
-team of `poteto-worker` subagents and `poteto-mode` sessions across code and
-non-code deliverables until the result matches what you meant.
+**`steward` is the everyday outcome owner above `poteto-mode`.**
+Give [`/steward`](./skills/steward/SKILL.md) a goal that one session can own.
+Steward gathers context, flags missing inputs or tool limits, and directs
+`poteto-worker` subagents and `poteto-mode` sessions. It checks code and other
+deliverables against the outcome you agreed on.
+
+**[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it when a question or
+outcome spans related workstreams. Junior interprets shared architectural
+direction, checks what is true now, and coordinates Stewards where work needs owners.
 
 **`double` checks claims against real artifacts.** run
 [`/double`](./skills/double/SKILL.md) inside a worker session, or let steward
@@ -67,8 +66,8 @@ git clone https://github.com/doublexmax/pstack-copilot ~/.copilot/pstack
 copilot skill add ~/.copilot/pstack/skills
 ```
 
-then copy the five agents so `poteto`, `poteto-worker`, `comment-sicko`, `double`,
-and `steward` are installed:
+Copy the six agents to install `poteto`, `poteto-worker`, `comment-sicko`, `double`,
+`steward`, and `junior`:
 
 ```bash
 cp ~/.copilot/pstack/agents/*.agent.md ~/.copilot/agents/
@@ -83,14 +82,12 @@ then turn the mode on by default **and** grant path trust for playbooks:
 node ~/.copilot/pstack/scripts/install-always-on.mjs
 ```
 
-that writes the always-on block, installs and refreshes the five agents under
-`~/.copilot/agents/`, adds `~/.copilot` to `config.json`
-`trustedFolders`, installs the [double](./skills/double/SKILL.md) runtime extension
-bound to this clone, and installs a `pstack` wrapper that passes
-`--add-dir ~/.copilot` so headless runs can read playbooks and model
-overrides. see [always-on](#always-on) for what it does and how to take it
-back out. the [setup guide](./docs/guide/01-setup.md) has the path-trust
-probe.
+The installer writes the always-on block and installs and refreshes the six agents
+under `~/.copilot/agents/`. It adds `~/.copilot` to `trustedFolders` in `config.json`
+and installs the [double](./skills/double/SKILL.md) runtime extension for this clone.
+It also installs a `pstack` wrapper that passes `--add-dir ~/.copilot` so headless
+runs can read playbooks and model overrides. See [always-on](#always-on) for
+uninstall options and the [setup guide](./docs/guide/01-setup.md) to check path trust.
 
 ## get started
 
@@ -105,6 +102,8 @@ work at the layer your problem calls for:
   task, such as a bug fix, refactor, or scoped feature. `poteto-mode` is already
   on after the always-on install, or type `/poteto-mode` explicitly if you
   skipped that step.
+- **opt in to [`/junior`](#junior-coordinator).** Use Junior when you need
+  shared architectural direction or live findings across related workstreams.
 
 delegate context defaults to `always_long`. managed launches require long-context
 support for the selected model and tool, and block aliases or unproven support.
@@ -126,11 +125,9 @@ changes any of it.
 [steward](./agents/steward.agent.md) is a custom addition by
 [@doublexmax](https://github.com/doublexmax) for `pstack-copilot`, not available in upstream
 [`cursor/plugins` `pstack`](https://github.com/cursor/plugins/tree/main/pstack).
-`poteto-mode` is the core that makes individual engineering slices trustworthy.
-steward sits above that core as the highest layer of value, turning reliable
-task execution into end-to-end outcome alignment across a team of
-[`poteto-worker`](./agents/poteto-worker.agent.md) subagents and `poteto-mode`
-project sessions.
+`poteto-mode` handles individual engineering tasks. Steward owns the outcome
+inside one session and directs [`poteto-worker`](./agents/poteto-worker.agent.md)
+subagents and `poteto-mode` project sessions to complete it.
 
 ### run steward
 
@@ -201,6 +198,40 @@ keep the verified totals, replace the chart with a one-page pdf, and show me one
 
 read the [Steward guide](./docs/guide/11-steward.md) for the full architecture,
 five end-to-end workflows, layer-switching commands, and common pitfalls.
+
+## junior coordinator
+
+Give `/junior` the business scenarios and architectural pillars that related
+workstreams share. Junior interprets that direction, checks the evidence, and
+brings back trade-offs that need your decision. It can answer an assessment
+without assigning work. When an outcome needs a Steward, Junior gives that
+Steward a clear outcome and guardrails. Steward decides how to scope, build,
+and verify its part.
+
+Junior is opt-in because adding a coordinator costs time and attention.
+Use `/steward` when one session can own the outcome, even if it needs several
+workers.
+
+Start with `copilot --agent junior` or send `/junior` in an existing session.
+Send `skip junior` or `skip junior mode` on its own to stand Junior down.
+
+For example, ask Junior to check live state before handing off any work:
+
+```text
+/junior Check whether staging audit reports include role changes after the access rollout.
+Keep the check read-only and preserve the tenant boundary. If you confirm a gap,
+give a Steward the expected behavior and the evidence so it can own the fix.
+```
+
+Or ask Junior to coordinate an outcome across repositories:
+
+```text
+/junior Coordinate ticket export across the Support Dashboard and Tickets API repositories.
+Keep existing export columns and enforce queue permissions in the API.
+Verify the download as an allowed user and a denied user. Leave the changes for review.
+```
+
+Read the [Junior guide](./docs/guide/12-junior.md) for more examples and how to switch layers.
 
 ## usage
 
@@ -309,6 +340,7 @@ the full rules and playbooks live in [`skills/poteto-mode/SKILL.md`](./skills/po
 | [`/show-me-your-work`](./skills/show-me-your-work/SKILL.md) | you want a reviewable decision trail. logs decisions to a tsv you can commit. |
 | [`/double`](./skills/double/SKILL.md) | you want an independent supervisor session to check factual claims and test edits against real session artifacts, preferring a different model vendor family from your configured pool. custom to `pstack-copilot` by [@doublexmax](https://github.com/doublexmax), not in upstream pstack. |
 | [`/steward`](./skills/steward/SKILL.md) | you want a manual alignment manager with standing responsibilities for outcome, context and capability, production commitments, and confidence. it gathers relevant context and reports gaps or capability limits early. it bounds worker production across repo and non-repo work and runs a pre-handback rework critic from your configured `arena cross-judge pool`, preferring a different model vendor family. custom to `pstack-copilot` by [@doublexmax](https://github.com/doublexmax), not in upstream pstack. |
+| [`/junior`](./skills/junior/SKILL.md) | A question or outcome spans related workstreams and needs shared architectural direction. |
 | [`/create-verification-skill`](./skills/create-verification-skill/SKILL.md) | your project has no scripted way to prove app behavior. generates a project-local verify skill with a feature map, for any language or platform. |
 | [`/maintain-verification-skill`](./skills/maintain-verification-skill/SKILL.md) | your verify skill's feature map has drifted from the app. source wave + one live pass, at most one PR of proven corrections. |
 | [`/unslop`](./skills/unslop/SKILL.md) | you're cleaning up writing or a code diff. prose path removes AI tells; code path is the old deslop pass. |
@@ -361,6 +393,8 @@ reflect:           /reflect that took too long. capture what we learned so the n
 correct:           /correct
 show-me-your-work: /show-me-your-work keep a decision trail i can review when i'm back.
 steward:           /steward own this end to end and keep the team aligned with the outcome we discussed.
+junior:            /junior Coordinate ticket export across the dashboard and API repositories.
+                   Keep queue permissions in the API and verify the download through the dashboard.
 automate-me:       /automate-me
 ```
 
@@ -495,8 +529,8 @@ the installer manages six user-scoped changes:
    into context. invoking by name matters: a block that pointed at an absolute
    path under `~/.copilot` would be denied the read, while the skill tool loads
    the same file with no permission at all.
-2. the five managed agents (`poteto`, `poteto-worker`, `comment-sicko`, `double`,
-   and `steward`) under `~/.copilot/agents/`, refreshing earlier pstack copies
+2. the six managed agents (`poteto`, `poteto-worker`, `comment-sicko`, `double`,
+   `steward`, and `junior`) under `~/.copilot/agents/`, refreshing earlier pstack copies
    while preserving unrelated custom agents.
 3. `~/.copilot` in `config.json` `trustedFolders`, so the host treats that tree
    as trusted without wiping folders you already listed.
@@ -592,10 +626,11 @@ project verify skill or a generated one, not an operator-drive default.
 
 [@doublexmax](https://github.com/doublexmax) created
 [double](./agents/double.agent.md), [`/double`](./skills/double/SKILL.md),
-[steward](./agents/steward.agent.md), and [`/steward`](./skills/steward/SKILL.md)
-for `pstack-copilot`. they are custom additions, not available in upstream
+[steward](./agents/steward.agent.md), [`/steward`](./skills/steward/SKILL.md),
+[junior](./agents/junior.agent.md), and [`/junior`](./skills/junior/SKILL.md)
+for `pstack-copilot`. They are custom additions, not available in upstream
 [`cursor/plugins` `pstack`](https://github.com/cursor/plugins/tree/main/pstack).
-see the [local-only files](./docs/upstream-sync.md#local-only-files) for this port's additions.
+See the [local-only files](./docs/upstream-sync.md#local-only-files) for this port's additions.
 
 ## license
 

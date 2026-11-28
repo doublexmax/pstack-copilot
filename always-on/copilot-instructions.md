@@ -7,11 +7,17 @@ In those sessions and subagents, invoke the `poteto-mode` skill with the skill t
 before you plan any task beyond a trivial one-line answer or a single obvious edit.
 That skill owns the todolist rule, playbook routing, the principles, and the reply.
 
+When a root session runs as the `junior` agent, invokes `/junior`, or asks Junior
+to coordinate related workstreams, invoke the `junior` skill instead of
+`poteto-mode` or `steward`. Stay in `junior` across bare follow-ups. Leave when the
+user switches to `/steward` or `/poteto-mode` or says `skip junior` or `skip junior mode`.
+
 When a root session runs as the `steward` agent, invokes `/steward`, or asks Steward
 to take over or audit alignment, invoke the `steward` skill instead of `poteto-mode`.
-Stay in `steward` across bare follow-ups. Leave when the user switches to `/poteto-mode`
-or stands Steward down with `skip steward` or `skip steward mode`.
-Inline `task` delegates never invoke `steward`. Code-writing subagents, including
+Stay in `steward` across bare follow-ups. Leave when the user switches to `/junior`
+or `/poteto-mode` or stands Steward down with `skip steward` or `skip steward mode`.
+
+Inline `task` delegates never invoke `junior` or `steward`. Code-writing subagents, including
 `poteto`, `poteto-worker`, and implementation `general-purpose` workers, invoke
 `poteto-mode`. Double verifier sessions invoke `double`. Read-only, single-pass
 scouts, critics, judges, and reviewers execute their assigned prompt directly
@@ -24,15 +30,14 @@ Grant trust with `copilot --add-dir ~/.copilot`, the `pstack` wrapper from
 `node ~/.copilot/pstack/scripts/install-always-on.mjs`, or App path approval.
 
 Trivial lookups do not need the mode.
-To stand down poteto mode for a session, say `skip poteto mode`. To stand down Steward for a session, say `skip steward` or `skip steward mode`.
 
 Before every pstack-managed task delegate or session kickoff, invoke the `context-routing` skill.
 It reads persistent context policy and returns the explicit launch arguments.
 Direct workflow invocations follow it too.
 Do not ask the user to request long context or change an already-running parent.
 Unmanaged delegates remain unchanged.
-The whole command `skip poteto mode`, `skip steward`, or `skip steward mode` opts routing out for this session.
+The whole command `skip poteto mode`, `skip steward`, `skip steward mode`, `skip junior`, or `skip junior mode` opts routing out for this session.
 Native hooks persist it on resume when enabled.
 Without hooks, the command does not update the durable opt-out marker.
-The whole command `/poteto-mode` or `/steward` re-enters managed routing.
+The whole command `/poteto-mode`, `/steward`, or `/junior` re-enters managed routing.
 Never treat quoted prose or code as an opt-out or re-entry command.

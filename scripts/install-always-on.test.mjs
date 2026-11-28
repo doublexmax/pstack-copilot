@@ -676,26 +676,30 @@ const cases = {
       const dir = join(h.copilotDir, 'agents');
       const customFile = join(dir, 'custom.agent.md');
       const customBody = '---\nname: custom\ndescription: User agent.\n---\n# custom\n';
-      const stewardTarget = join(dir, 'steward.agent.md');
-      const staleSteward = [
-        '---',
-        'name: steward',
-        'description: Legacy Steward copy.',
-        '---',
-        '# steward',
-        'Invoke the `steward` skill and read `SKILL.md` in full.',
-        'Start a todolist from `SKILL.md`\'s phases before dispatching work.',
-      ].join('\n');
+      const managed = [
+        'comment-sicko.agent.md', 'double.agent.md', 'junior.agent.md',
+        'poteto-worker.agent.md', 'poteto.agent.md', 'steward.agent.md',
+      ];
       mkdirSync(dir, { recursive: true });
       writeFileSync(customFile, customBody);
-      writeFileSync(stewardTarget, staleSteward);
+      for (const name of ['steward', 'junior']) {
+        writeFileSync(join(dir, `${name}.agent.md`), [
+          '---',
+          `name: ${name}`,
+          'description: Stale copy.',
+          '---',
+          `# ${name}`,
+          `Invoke the \`${name}\` skill and read \`SKILL.md\` in full.`,
+        ].join('\n'));
+      }
       h.run('--skip-trust', '--skip-shell');
-      for (const name of readdirSync(join(root, 'agents')).filter((entry) => entry.endsWith('.agent.md'))) {
+      assert.deepStrictEqual(readdirSync(dir).sort(), [...managed, 'custom.agent.md'].sort());
+      for (const name of managed) {
         assert.strictEqual(readFileSync(join(dir, name), 'utf8'), readFileSync(join(root, 'agents', name), 'utf8'));
       }
       assert.strictEqual(readFileSync(customFile, 'utf8'), customBody);
       h.run('--uninstall', '--skip-trust', '--skip-shell');
-      assert.strictEqual(existsSync(stewardTarget), false);
+      assert.deepStrictEqual(readdirSync(dir), ['custom.agent.md']);
       assert.strictEqual(readFileSync(customFile, 'utf8'), customBody);
       rmSync(customFile);
       h.run('--skip-trust', '--skip-shell');
@@ -703,11 +707,15 @@ const cases = {
       assert.strictEqual(existsSync(dir), false);
 
       mkdirSync(dir, { recursive: true });
-      writeFileSync(stewardTarget, '---\nname: steward\ndescription: Foreign.\n---\n# foreign steward\n');
-      const before = snapshot(h.home);
-      assert.throws(() => h.run('--skip-trust', '--skip-shell'), /foreign agent/);
-      assert.throws(() => h.run('--uninstall', '--skip-trust', '--skip-shell'), /foreign agent/);
-      assert.deepStrictEqual(snapshot(h.home), before);
+      for (const name of ['steward', 'junior']) {
+        const target = join(dir, `${name}.agent.md`);
+        writeFileSync(target, `---\nname: ${name}\ndescription: Foreign.\n---\n# foreign ${name}\n`);
+        const before = snapshot(h.home);
+        assert.throws(() => h.run('--skip-trust', '--skip-shell'), new RegExp(`foreign agent .*${name}\\.agent\\.md`));
+        assert.throws(() => h.run('--uninstall', '--skip-trust', '--skip-shell'), new RegExp(`foreign agent .*${name}\\.agent\\.md`));
+        assert.deepStrictEqual(snapshot(h.home), before);
+        rmSync(target);
+      }
     } finally { h.cleanup(); }
   },
   'help distinguishes hook skip from hook-only removal'() {

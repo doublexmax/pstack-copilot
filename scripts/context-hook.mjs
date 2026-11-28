@@ -5,8 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ENTRY_VERSION = 'pstack-context-entry-v1';
-export const OPTOUT_COMMANDS = ['skip poteto mode', 'skip steward', 'skip steward mode'];
-export const REENTRY_COMMANDS = ['/poteto-mode', '/steward'];
+export const OPTOUT_COMMANDS = ['skip poteto mode', 'skip steward', 'skip steward mode', 'skip junior', 'skip junior mode'];
+export const REENTRY_COMMANDS = ['/poteto-mode', '/steward', '/junior'];
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PHASES = new Set(['sessionStart', 'userPromptSubmitted', 'preToolUse', 'postToolUse']);
 

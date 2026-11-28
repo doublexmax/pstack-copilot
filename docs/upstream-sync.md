@@ -151,12 +151,13 @@ it is a source-coverage gate, not a tree inventory.
 
 - `scripts/check-copilot-port.mjs`, `scripts/check-upstream-sync.mjs`, `scripts/check-context-routing.mjs`, `scripts/context-routing.mjs`, `scripts/context-hook.mjs`, `scripts/install-always-on.mjs`, and their tests.
 - `always-on/copilot-instructions.md`, the managed block the installer writes.
-- `agents/poteto-worker.agent.md`, `agents/double.agent.md`, and `agents/steward.agent.md`. The other two agents map to upstream sources in the manifest.
-- `skills/create-skill/SKILL.md`, `skills/context-routing/SKILL.md`, `skills/double/SKILL.md`, `skills/double/scripts/double_watch.py`, and `skills/steward/SKILL.md`.
+- `agents/poteto-worker.agent.md`, `agents/double.agent.md`, `agents/steward.agent.md`, and `agents/junior.agent.md`. The other two agents map to upstream sources in the manifest.
+- `skills/create-skill/SKILL.md`, `skills/context-routing/SKILL.md`, `skills/double/SKILL.md`, `skills/double/scripts/double_watch.py`, `skills/steward/SKILL.md`, and `skills/junior/SKILL.md`.
 - `skills/automate-me/scripts/history.mjs` and `scripts/automate-me-history.test.mjs` implement and test consented history planning, slice reads, and draft audits.
   `skills/automate-me/references/history-mining.md` defines the source recipes and tool-only fallback.
   The census emits only grouped cloud metadata queries. Draft auditing does not require a history plan.
 - `extensions/double/extension.mjs`.
 - `skills/poteto-mode/references/ado.md`.
 - [`docs/guide/11-steward.md`](./guide/11-steward.md) explains how to use Steward above `poteto-mode`.
+- [`docs/guide/12-junior.md`](./guide/12-junior.md) explains when to use Junior to assess or coordinate related workstreams.
 - `models.default.md`, `context.default.json`, `CONTRIBUTING.md`, `.github/`, and this page.

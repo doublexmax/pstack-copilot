@@ -5,12 +5,11 @@ engineering task, and it picks a playbook, applies the engineering principles, a
 the result against the real artifact. Every [`poteto-worker`](../../agents/poteto-worker.agent.md)
 runs that same contract on its delegated slice.
 
-Clean code can pass every test and still solve the wrong problem. Once `poteto-mode` makes
-individual slices reliable, [`/steward`](../../skills/steward/SKILL.md) provides the highest
-layer of value above it. You hand Steward an intended outcome, and Steward researches missing
-context, checks available tools, and directs its own team of `poteto-worker` subagents and
-`poteto-mode` project sessions across repository and non-repository deliverables. That can
-mean code and tests in a worktree alongside a design, document, script, or media file outside it.
+Clean code can pass every test and still solve the wrong problem. Use
+[`/steward`](../../skills/steward/SKILL.md) when one session can own the outcome. Steward
+researches missing context, checks available tools, and directs `poteto-worker` subagents
+and `poteto-mode` project sessions. That can mean code and tests in a worktree alongside
+a design, document, script, or media file outside it.
 
 ## Choose the right layer
 
@@ -103,6 +102,11 @@ invoke `poteto-mode` or `figure-it-out` in its own session.
   unless relaying an explicit user restriction or permission, and inspects changes with
   `get_changes_overview`. Standalone deliverables can go to `poteto-worker` without a
   repository session.
+
+As a coordinated child of [`/junior`](./12-junior.md), Steward sends clarifying questions
+and proposals outside the agreed scope to Junior with `send_session_message` instead
+of opening an isolated `ask_user` prompt. Junior coordinates decisions that affect more
+than one session.
 
 Before each managed delegate or session kickoff, Steward invokes
 [context routing](../../skills/context-routing/SKILL.md). It copies the resolver's literal
