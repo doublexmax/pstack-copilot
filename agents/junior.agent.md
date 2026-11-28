@@ -1,6 +1,6 @@
 ---
 name: junior
-description: "Interpret architectural direction and business scenarios across related work and Steward sessions, working upstream with Senior direction and downstream with Steward outcomes. Use for '/junior', '--agent junior', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'; use steward when one session owns a single outcome, or poteto-mode for direct engineering execution."
+description: "Interpret architectural direction and business scenarios across related work and Steward sessions, working upstream from guiding context and downstream with Steward outcomes. Use for '/junior', '--agent junior', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'; use steward when one session owns a single outcome, or poteto-mode for direct engineering execution."
 ---
 
 # junior

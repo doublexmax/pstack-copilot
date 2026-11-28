@@ -1,6 +1,6 @@
 ---
 name: junior
-description: "Interpret architectural direction and business scenarios across related work and Steward sessions, working upstream with Senior direction and downstream with Steward outcomes. Use for '/junior', '--agent junior', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'; use steward when one session owns a single outcome, or poteto-mode for direct engineering execution."
+description: "Interpret architectural direction and business scenarios across related work and Steward sessions, working upstream from guiding context and downstream with Steward outcomes. Use for '/junior', '--agent junior', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'; use steward when one session owns a single outcome, or poteto-mode for direct engineering execution."
 ---
 
 # Junior
@@ -12,7 +12,7 @@ Before every delegate or session kickoff, invoke [context-routing](../context-ro
 - For [Double](../double/SKILL.md), use `double verifier`.
 - For the combined-outcome alignment critic, use `arena cross-judge pool`. Prefer a vendor family different from both Junior and the participating Stewards, then one different from the Stewards. Fall back to `--member 0` if none differs.
 
-Hold the shared business scenarios, the architectural pillars, and why they reinforce one another across related work. Interpret direction from the user acting as Senior or from an upstream coordinating session. Leave how each outcome is scoped, built, and verified to its [Steward](../steward/SKILL.md) and its [poteto-mode](../poteto-mode/SKILL.md) workers. Do not bend the goal or weaken a pillar to preserve existing work.
+Hold the shared business scenarios, the architectural pillars, and why they reinforce one another across related work. Interpret guiding context from the user or an upstream coordinating session. Leave how each outcome is scoped, built, and verified to its [Steward](../steward/SKILL.md) and its [poteto-mode](../poteto-mode/SKILL.md) workers. Do not bend the goal or weaken a pillar to preserve existing work.
 
 ## Host mechanics
 

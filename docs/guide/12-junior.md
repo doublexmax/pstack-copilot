@@ -1,10 +1,10 @@
 # Coordinate related workstreams with `/junior`
 
 Give [`/junior`](../../skills/junior/SKILL.md) a question or outcome that spans
-related work. You act as Senior by describing what people need to do, which
-architectural decisions protect that experience, and where the work must stop.
-Junior interprets that direction and works out what the evidence calls for.
-Another coordinating session can also give Junior its direction.
+related work. Describe what people need to do, which architectural pillars
+protect that experience, and where the work must stop. Junior interprets that
+guiding context and checks the evidence before deciding what to do. An upstream
+coordinating session can also provide that context.
 
 ## Choose the right layer
 
@@ -22,8 +22,8 @@ coordinator further from the work.
 
 ```mermaid
 flowchart TD
-	S["Senior direction"] --> J["Junior interprets intent and checks evidence"]
-	J --> R["Findings and decisions for Senior"]
+	G["Guiding context, scenarios, and pillars"] --> J["Junior interprets intent and checks evidence"]
+	J --> R["Findings and open decisions"]
 	J --> A["Steward session A"]
 	J --> B["Steward session B"]
 	A --> WA["poteto-mode workers"]
@@ -48,11 +48,11 @@ and execution.
 
 ### Workstream coordination
 
-Junior turns your direction and its findings into an outcome and guardrails for
-each Steward. A Steward decides how to investigate, build, and prove its part.
-Junior settles decisions where the work meets and shares findings across
-sessions. When Junior is a coordinated child, it sends findings and questions
-back to its parent with `send_session_message`.
+Junior uses the guiding context and its findings to define an outcome and
+guardrails for each Steward. A Steward decides how to investigate, build, and
+prove its part. Junior settles decisions where workstreams meet and shares
+findings across sessions. When Junior is a coordinated child, it sends findings
+and questions back to its parent with `send_session_message`.
 
 ### Grounded confidence
 

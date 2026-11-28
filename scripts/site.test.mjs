@@ -176,7 +176,9 @@ test('Junior guide explains cross-session coordination and gives commands to cop
   for (const responsibility of ['Direction and fundamentals', 'Judgment and restraint', 'Workstream coordination', 'Grounded confidence']) {
     assert.ok(lines.includes(`### ${responsibility}`), `Missing Junior responsibility: ${responsibility}`);
   }
-  assert.match(guide, /^```mermaid\r?$/m);
+  const diagram = guide.match(/^```mermaid\r?\n([\s\S]*?)^```\r?$/m)?.[1] ?? '';
+  assert.match(diagram, /\["Guiding context, scenarios, and pillars"\] --> \w+\["Junior /);
+  assert.match(diagram, / --> \w+\["Findings and open decisions"\]/);
   const examples = [...guide.matchAll(/^```(?:bash|text)\r?\n([\s\S]*?)^```\r?$/gm)]
     .flatMap(([, example]) => example.trimEnd().split(/\r?\n/));
   for (const command of [

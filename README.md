@@ -39,8 +39,8 @@ Steward gathers context, flags missing inputs or tool limits, and directs
 deliverables against the outcome you agreed on.
 
 **[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it when a question or
-outcome spans related workstreams. Junior interprets shared architectural
-direction, checks what is true now, and coordinates Stewards where work needs owners.
+outcome spans related workstreams. Junior interprets the guiding context,
+checks what is true now, and coordinates Stewards where work needs owners.
 
 **`double` checks claims against real artifacts.** run
 [`/double`](./skills/double/SKILL.md) inside a worker session, or let steward
@@ -201,12 +201,12 @@ five end-to-end workflows, layer-switching commands, and common pitfalls.
 
 ## junior coordinator
 
-Give `/junior` the business scenarios and architectural pillars that related
-workstreams share. Junior interprets that direction, checks the evidence, and
-brings back trade-offs that need your decision. It can answer an assessment
-without assigning work. When an outcome needs a Steward, Junior gives that
-Steward a clear outcome and guardrails. Steward decides how to scope, build,
-and verify its part.
+Give `/junior` the business scenarios, architectural pillars, and boundaries
+that related workstreams share. Junior interprets that context, checks the
+evidence, and brings back trade-offs that need your decision. It can answer an
+assessment without assigning work. When an outcome needs a Steward, Junior
+gives that Steward a clear outcome and guardrails. Steward decides how to
+scope, build, and verify its part.
 
 Junior is opt-in because adding a coordinator costs time and attention.
 Use `/steward` when one session can own the outcome, even if it needs several
