@@ -164,10 +164,12 @@ direction changes, it treats earlier drafts as zero sunk cost.
 
 steward inspects user-visible behavior and deliverables directly rather than
 trusting worker self-reports. before returning multi-file or multi-step work, it
-verifies scope, numbers, and reader-facing wording against `overview.md`, then
-runs a bounded rework critic from your configured `arena cross-judge pool`,
-preferring a vendor family different from both steward and the worker, then
-different from the worker, and falling back to the first pool entry if none
+verifies scope, numbers, and reader-facing wording against `overview.md`. it
+then runs a bounded rework critic from your configured `arena cross-judge pool`.
+it skips a duplicate critic only after a clean first pass and only if a
+coordinating parent owns the combined critic and authorizes the skip. steward
+prefers a vendor family different from both steward and the worker, then
+different from the worker, and falls back to the first pool entry if none
 differs. on supervised or long unattended runs, it also attaches
 [double](#double-supervisor) when `create_session` is available.
 
@@ -219,10 +221,12 @@ session automation. Start a multi-session Junior or Steward coordinator in
 Children report through `send_session_message`. A one-time idle subscription
 keeps error notices and the first idle notice.
 
-Junior shares a read-only `shared-context.md` with local children and includes
-the contract in the kickoff when remote children cannot read the file. Junior
-runs a combined critic for multiple children and an outcome critic for a direct
-repair. A single Steward runs its own critic.
+Junior shares a read-only `shared-context.md` when work spans multiple children
+or needs a shared contract. When remote or cloud children cannot read the file,
+Junior sends the contract and readable handoff evidence in the kickoff or
+through `send_session_message`. Junior runs a combined critic for multiple
+children and an outcome critic for a direct repair. A single Steward runs its
+own critic.
 
 From the terminal, `copilot --agent junior` and `pstack --agent junior` work
 within one checkout. The terminal CLI lacks `create_session` and

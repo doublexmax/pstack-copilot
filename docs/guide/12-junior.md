@@ -54,12 +54,18 @@ and Junior must settle how they fit together.
 ### Workstream coordination
 
 Junior defines an outcome and guardrails for each child, then lets the child
-decide how to investigate, build, and prove its part. Junior records resolved
-scenarios, pillars, interface shapes, and environment or test resource
-reservations in `<session_dir>/files/shared-context.md` without secrets. Each
-local kickoff gives the child the absolute path to this read-only contract.
-When a cloud or remote child cannot read the path, the kickoff includes the
-resolved contract. Junior updates its own file before sending just the changes
+decide how to investigate, build, and prove its part. Junior writes
+`<session_dir>/files/shared-context.md` when work spans multiple coordinated
+children or shares pillars, contracts, or resource reservations across
+sessions. It skips the file for read-only assessments or a self-contained
+single-session repair that needs no shared contract. It records resolved
+scenarios, pillars, interface shapes, and resource reservations without secrets.
+
+For local children that share the file, Junior's kickoff includes the
+absolute path to this read-only contract. Junior updates the file before
+sending local children only the changes through `send_session_message`. When
+remote or cloud children cannot read local paths, Junior sends the current
+resolved contract and readable handoff evidence directly in the kickoff or
 through `send_session_message`. If a parent supplies a path to its contract,
 Junior reads the parent's file before planning and never edits it.
 
@@ -197,8 +203,11 @@ wakes settle.
 Junior uses `kickoff.agent: "steward"` for outcomes that need local ownership
 and `kickoff.agent: "poteto"` for a direct repair. Both use
 `kickoff.mode: "interactive"` and `coordinate_with_creator: true`. Junior uses
-`notify_on_idle: "once"` to receive errors and one idle notice. Children still
-send explicit handoffs, questions, and blockers through `send_session_message`.
+`notify_on_idle: "once"` to receive errors and one idle notice per child.
+Children send explicit handoffs, questions, and blockers through
+`send_session_message`. When Junior resumes a child with that tool, it waits
+for a fresh handoff and confirms the child is idle with `get_sessions_status`
+or `get_session`.
 
 For work in one checkout, start Junior from the terminal:
 

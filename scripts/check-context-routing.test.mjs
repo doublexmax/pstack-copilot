@@ -41,6 +41,8 @@ function stewardFixture(t) {
       '## Host mechanics',
       'Set `kickoff.mode` to `"interactive"`.',
       'Use `notify_on_idle: "once"` for coordinated children.',
+      'Wait for final `send_session_message` handoffs.',
+      'Confirm the child is idle with `get_session`.',
       '',
       '## Supervision skills and principles',
       'Invoke `how` and `unslop` by name with the `skill` tool.',
@@ -112,6 +114,8 @@ function juniorFixture(t) {
     'Set `kickoff.mode` to `"interactive"`.',
     'Set `kickoff.agent` to `"poteto"` for direct execution.',
     'Use `notify_on_idle: "once"` for coordinated children.',
+    'Wait for final `send_session_message` handoffs.',
+    'Confirm the child is idle with `get_sessions_status`.',
     '',
     '## Supervision skills and principles',
     'Invoke `how` by name with the `skill` tool.',
@@ -238,7 +242,16 @@ test('Junior supervision indexes must agree and preserve the required principles
   assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: missing required Junior principle ${principle}`]);
 });
 
-test('supervisor contracts require one idle subscription, read-only context, and critic coverage', async (t) => {
+test('Junior accepts a poteto kickoff instruction after a negated condition', (t) => {
+  const dir = juniorFixture(t);
+  const file = join(dir, juniorSkill);
+  const body = readFileSync(file, 'utf8');
+  writeFileSync(file, body.replace('Set `kickoff.agent` to `"poteto"` for direct execution.',
+    'When a repair does not need a Steward, set `kickoff.agent` to `"poteto"`.'));
+  assert.deepEqual(checkJuniorContract(dir), []);
+});
+
+test('supervisor contracts require one idle subscription, final handoffs, idle confirmation, read-only context, and critic coverage', async (t) => {
   for (const [mode, makeFixture, check, changes] of [
     ['junior', juniorFixture, checkJuniorContract, [
       ['Set `kickoff.agent` to `"poteto"`', 'Never set `kickoff.agent` to `"poteto"`', 'must route direct execution to a poteto kickoff'],
@@ -279,6 +292,21 @@ test('supervisor contracts require one idle subscription, read-only context, and
         ['`notify_on_idle: "once"`', '`notify_on_idle: "always"`', ['must set notify_on_idle to once', 'must not set notify_on_idle to always']],
         ['Use `notify_on_idle: "once"` for coordinated children.', '$& Leave `notify_on_idle` set to `"always"`.',
           'must not set notify_on_idle to always'],
+        ['Use `notify_on_idle: "once"` for coordinated children.', '$& Keep `notify_on_idle` as `"always"`.',
+          'must not set notify_on_idle to always'],
+        ['Use `notify_on_idle: "once"` for coordinated children.',
+          '$& Avoid notify_on_idle: "always" for short jobs, but set notify_on_idle: "always" for long jobs.',
+          'must not set notify_on_idle to always'],
+        ['Wait for final `send_session_message` handoffs.', 'Wait for a final handoff.',
+          'must wait for final send_session_message handoffs'],
+        ['Wait for final `send_session_message` handoffs.', 'Do not wait for final `send_session_message` handoffs.',
+          'must wait for final send_session_message handoffs'],
+        ['Wait for final `send_session_message` handoffs.', 'Optionally wait for final `send_session_message` handoffs.',
+          'must wait for final send_session_message handoffs'],
+        ['Confirm the child is idle', 'Do not confirm the child is idle',
+          'must confirm children are idle'],
+        ['Confirm the child is idle', 'Check the child',
+          'must confirm children are idle', 'Confirm the child is idle.'],
         ['Never edit the parent\'s file.', 'Edit the parent\'s file.', 'must never edit the parent shared-context.md'],
         ...changes,
       ]) {

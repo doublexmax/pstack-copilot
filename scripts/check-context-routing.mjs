@@ -77,7 +77,7 @@ export const REQUIRED_JUNIOR_SECTIONS = [
 const LEGACY_STEWARD_HEADING_RE = /^(?:Phase\s+[A-E]\b|Lifecycle\b)/i;
 const SEQUENTIAL_JUNIOR_HEADING_RE = /^(?:Phase\b|(?:Gate|Step|Stage)\s+\d+\b|Lifecycle\b)/i;
 const ONCE_IDLE_NOTICE_RE = /`?notify_on_idle`?\s*(?::|=|to\b)\s*`?["']once["']/i;
-const ALWAYS_IDLE_NOTICE_RE = /(?:\b(?:set|use|leave|pass|configure|keep)\s+|^\s*(?:[-*]\s+)?)`?notify_on_idle`?\s*(?::|=|(?:set\s+)?to\b)\s*`?["']?always\b/i;
+const ALWAYS_IDLE_NOTICE_RE = /`?notify_on_idle`?\s*(?::|=|(?:set\s+)?to\b|\s+as\b)\s*`?["']?always\b/i;
 const INTERACTIVE_KICKOFF_RE = /`?kickoff\.mode`?\s*(?::|=|to\b)\s*`?["']interactive["']/i;
 const READ_ONLY_CONTEXT_RE = /\b(?:never|do not)\s+edit the parent(?:'s)? (?:file|`shared-context\.md`)/i;
 const SKIP_REWORK_CRITIC_RE = /\b(?:can|may)\s+skip\b[^.]*\brework critic\b/i;
@@ -105,10 +105,14 @@ function h2Sections(body) {
 }
 
 function prescribes(body, pattern, subject) {
+  const globalPattern = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
   return body.split(/[.!?;]\s+|\r?\n(?=\s*[-*]\s)|\r?\n[ \t]*\r?\n/).some((clause) => {
-    const match = pattern.exec(clause);
-    return match && (!subject || subject.test(clause))
-      && !/\b(?:never|not|cannot|don['\u2019]t|avoid|omit|without|instead of|rather than)\b/i.test(clause.slice(0, match.index));
+    if (subject && !subject.test(clause)) return false;
+    for (const match of clause.matchAll(globalPattern)) {
+      const localPrefix = clause.slice(0, match.index).split(/,\s*/).pop();
+      if (!/\b(?:never|not|cannot|don['\u2019]t|avoid|omit|without|instead of|rather than|optional(?:ly)?)\b/i.test(localPrefix)) return true;
+    }
+    return false;
   });
 }
 
@@ -117,6 +121,8 @@ function checkCoordinatorHost(path, skill, host) {
   if (!prescribes(host, INTERACTIVE_KICKOFF_RE)) errors.push(`${path}: must set kickoff.mode to interactive`);
   if (!prescribes(host, ONCE_IDLE_NOTICE_RE)) errors.push(`${path}: must set notify_on_idle to once`);
   if (prescribes(skill, ALWAYS_IDLE_NOTICE_RE)) errors.push(`${path}: must not set notify_on_idle to always`);
+  if (!prescribes(host, /\bfinal\b[^.]*\bsend_session_message\b[^.]*\bhandoffs?\b/i)) errors.push(`${path}: must wait for final send_session_message handoffs`);
+  if (!prescribes(host, /\bconfirm\b[^.]*\bidle\b/i)) errors.push(`${path}: must confirm children are idle`);
   return errors;
 }
 
