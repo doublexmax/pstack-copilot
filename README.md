@@ -38,9 +38,9 @@ Steward gathers context, flags missing inputs or tool limits, and directs
 `poteto-worker` subagents and `poteto-mode` sessions. It checks code and other
 deliverables against the outcome you agreed on.
 
-**[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it when a question or
-outcome spans related workstreams. Junior interprets the guiding context,
-checks what is true now, and coordinates Stewards where work needs owners.
+**[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it to supervise a
+rollout or assess an outcome across related work. Junior checks live state
+against your guiding context and coordinates Stewards only when needed.
 
 **`double` checks claims against real artifacts.** run
 [`/double`](./skills/double/SKILL.md) inside a worker session, or let steward
@@ -103,7 +103,7 @@ work at the layer your problem calls for:
   on after the always-on install, or type `/poteto-mode` explicitly if you
   skipped that step.
 - **opt in to [`/junior`](#junior-coordinator).** Use Junior when you need
-  shared architectural direction or live findings across related workstreams.
+  to supervise a rollout or check live findings across related work.
 
 delegate context defaults to `always_long`. managed launches require long-context
 support for the selected model and tool, and block aliases or unproven support.
@@ -201,29 +201,38 @@ five end-to-end workflows, layer-switching commands, and common pitfalls.
 
 ## junior coordinator
 
-Give `/junior` the business scenarios, architectural pillars, and boundaries
-that related workstreams share. Junior interprets that context, checks the
-evidence, and brings back trade-offs that need your decision. It can answer an
-assessment without assigning work. When an outcome needs a Steward, Junior
-gives that Steward a clear outcome and guardrails. Steward decides how to
-scope, build, and verify its part.
+Give `/junior` an outcome, the business scenarios it must support, the
+architectural pillars, and the boundaries. You do not need to assign work or
+request multiple sessions. Junior checks live state against your scenarios and
+pillars, then decides whether to involve zero, one, or several Stewards.
 
-Junior is opt-in because adding a coordinator costs time and attention.
 Use `/steward` when one session can own the outcome, even if it needs several
-workers.
+workers. Opt in to Junior when the outcome needs oversight across related work.
 
-Start with `copilot --agent junior` or send `/junior` in an existing session.
-Send `skip junior` or `skip junior mode` on its own to stand Junior down.
+In the GitHub Copilot App, send `/junior` in a conversation or select the `junior`
+agent. Use the App for separate Steward worktrees, cross-repository sessions,
+or durable session automation.
 
-For example, ask Junior to check live state before handing off any work:
+From the terminal, `copilot --agent junior` and `pstack --agent junior` work
+within one checkout. The terminal CLI lacks `create_session` and
+`send_session_message`. Junior can assess live state and delegate bounded
+`task` work there. Send `skip junior` or `skip junior mode` on its own to stand
+Junior down.
+
+Ask Junior for the rollout outcome without assigning work:
 
 ```text
-/junior Check whether staging audit reports include role changes after the access rollout.
-Keep the check read-only and preserve the tenant boundary. If you confirm a gap,
-give a Steward the expected behavior and the evidence so it can own the fix.
+/junior Monitor and resolve any issues with the checkout rollout in staging.
+Shoppers must see the final total and must not be charged twice if they retry a payment.
+Checkout owns the total. The payment API must deduplicate retries with the same idempotency key.
+Check the staging canaries hourly for the next day. Leave changes for review and do not deploy.
 ```
 
-Or ask Junior to coordinate an outcome across repositories:
+Junior checks the canaries and leaves healthy components untouched. It can
+report a healthy rollout without assigning work, use one Steward for a single
+repair, or coordinate several when the repairs need separate owners.
+
+In the App, you can also ask Junior to coordinate an outcome across repositories:
 
 ```text
 /junior Coordinate ticket export across the Support Dashboard and Tickets API repositories.

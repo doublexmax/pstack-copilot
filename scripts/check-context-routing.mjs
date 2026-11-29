@@ -216,8 +216,18 @@ export function checkJuniorContract(root) {
   if (errors.length) return errors;
   const [instructions, skill, agent] = paths.map((path) => readContractBody(root, path));
 
-  if (!/\binvoke the\s+`junior`\s+skill\b/i.test(instructions)) {
+  const routing = instructions.split(/\r?\n[ \t]*\r?\n/)
+    .find((paragraph) => /\binvoke the\s+`junior`\s+skill\b/i.test(paragraph));
+  if (!routing) {
     errors.push(`${instructionsPath}: missing mode routing reference junior`);
+  } else if (!/\brollouts?\b/i.test(routing)) {
+    errors.push(`${instructionsPath}: Junior routing must cover rollout supervision`);
+  }
+  const [skillDescription, agentDescription] = [skillPath, agentPath].map((path) =>
+    readFileSync(join(root, path), 'utf8').split(/^---\r?$/m, 3)[1]
+      ?.match(/^description:[ \t]*([^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*)/m)?.[1].trim().replaceAll('\r\n', '\n'));
+  if (!skillDescription || skillDescription !== agentDescription) {
+    errors.push(`${agentPath}: description must match ${skillPath}`);
   }
   if (markdownHeadings(agent).some((heading) => SEQUENTIAL_JUNIOR_HEADING_RE.test(heading) || JUNIOR_SECTION_SET.has(heading.toLowerCase()))) {
     errors.push(`${agentPath}: must remain a routing index instead of duplicating Junior framework sections`);

@@ -82,6 +82,8 @@ test('README introduces Steward and Junior and links their guides before direct 
   const coordination = readme.slice(junior, usage);
   assert.match(coordination, /\]\(\.\/docs\/guide\/12-junior\.md\)/);
   assert.ok([...coordination.matchAll(/^\/junior .+/gm)].length >= 2, 'Missing Junior prompts');
+  assert.match(coordination, /GitHub Copilot App[\s\S]*`copilot --agent junior`/);
+  assert.match(coordination, /^\/junior Monitor and resolve .+rollout/m);
   assert.match(readme, /\[Steward guide\]\(\.\/docs\/guide\/11-steward\.md\)\r?\n\| \[Junior guide\]\(\.\/docs\/guide\/12-junior\.md\)/);
   const examples = readme.match(/<summary>all the examples<\/summary>([\s\S]*?)<\/details>/)?.[1];
   assert.match(examples ?? '', /^junior:\s+\/junior /m);
@@ -197,6 +199,25 @@ test('Junior guide explains cross-session coordination and gives commands to cop
       assert.ok(existsSync(url), `Missing Junior guide link target: ${target}`);
     }
   }
+});
+
+test('Junior guide leads with the App for rollout supervision and separate Steward sessions', () => {
+  const guide = readFileSync(new URL('../docs/guide/12-junior.md', import.meta.url), 'utf8');
+  const examples = guide.split('## Examples')[1].split('## Switch layers cleanly')[0];
+  assert.match(examples, /GitHub Copilot App[\s\S]*^\/junior Monitor and resolve .+rollout/m);
+  const switching = guide.split('## Switch layers cleanly')[1];
+  assert.match(switching, /GitHub Copilot App[\s\S]*^\/junior\r?$[\s\S]*^copilot --agent junior\r?$/m);
+  assert.match(switching, /terminal CLI does not expose `create_session` or `send_session_message`/);
+});
+
+test('Junior guide covers durable wakes and the order for verifying Steward work together', () => {
+  const guide = readFileSync(new URL('../docs/guide/12-junior.md', import.meta.url), 'utf8');
+  const rolloutChecks = guide.split('## Resume rollout checks')[1].split('## Examples')[0];
+  assert.match(rolloutChecks, /`save_session_automation`\s+to wake the same session/);
+  assert.match(rolloutChecks, /`schedule` to `create_session`[\s\S]*`send_session_message`/);
+  assert.match(rolloutChecks, /`save_workflow`[\s\S]*new, uncoordinated session/);
+  const confidence = guide.split('### Grounded confidence')[1].split('## Resume rollout checks')[0];
+  assert.match(confidence, /rework critic[\s\S]*final handoff, and go idle[\s\S]*one runnable\s+integration checkout[\s\S]*`arena cross-judge pool`[\s\S]*`archive_session` only after combined verification passes/);
 });
 
 test('README custom additions include Double, Steward, and Junior', () => {
