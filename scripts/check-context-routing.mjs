@@ -76,6 +76,11 @@ export const REQUIRED_JUNIOR_SECTIONS = [
 
 const LEGACY_STEWARD_HEADING_RE = /^(?:Phase\s+[A-E]\b|Lifecycle\b)/i;
 const SEQUENTIAL_JUNIOR_HEADING_RE = /^(?:Phase\b|(?:Gate|Step|Stage)\s+\d+\b|Lifecycle\b)/i;
+const ONCE_IDLE_NOTICE_RE = /`?notify_on_idle`?\s*(?::|=|to\b)\s*`?["']once["']/i;
+const ALWAYS_IDLE_NOTICE_RE = /(?:\b(?:set|use|leave|pass|configure|keep)\s+|^\s*(?:[-*]\s+)?)`?notify_on_idle`?\s*(?::|=|(?:set\s+)?to\b)\s*`?["']?always\b/i;
+const INTERACTIVE_KICKOFF_RE = /`?kickoff\.mode`?\s*(?::|=|to\b)\s*`?["']interactive["']/i;
+const READ_ONLY_CONTEXT_RE = /\b(?:never|do not)\s+edit the parent(?:'s)? (?:file|`shared-context\.md`)/i;
+const SKIP_REWORK_CRITIC_RE = /\b(?:can|may)\s+skip\b[^.]*\brework critic\b/i;
 const STEWARD_SECTION_SET = new Set(REQUIRED_STEWARD_SECTIONS.map((heading) => heading.toLowerCase()));
 const JUNIOR_SECTION_SET = new Set(REQUIRED_JUNIOR_SECTIONS.map((heading) => heading.toLowerCase()));
 const NON_SUPERVISION_MODES = new Set(['steward', 'junior', 'context-routing', 'poteto-mode', 'figure-it-out']);
@@ -97,6 +102,30 @@ function h2Sections(body) {
     heading: match[1].trim(),
     body: body.slice(match.index + match[0].length, headings[index + 1]?.index ?? body.length),
   }));
+}
+
+function prescribes(body, pattern, subject) {
+  return body.split(/[.!?;]\s+|\r?\n(?=\s*[-*]\s)|\r?\n[ \t]*\r?\n/).some((clause) => {
+    const match = pattern.exec(clause);
+    return match && (!subject || subject.test(clause))
+      && !/\b(?:never|not|cannot|don['\u2019]t|avoid|omit|without|instead of|rather than)\b/i.test(clause.slice(0, match.index));
+  });
+}
+
+function checkCoordinatorHost(path, skill, host) {
+  const errors = [];
+  if (!prescribes(host, INTERACTIVE_KICKOFF_RE)) errors.push(`${path}: must set kickoff.mode to interactive`);
+  if (!prescribes(host, ONCE_IDLE_NOTICE_RE)) errors.push(`${path}: must set notify_on_idle to once`);
+  if (prescribes(skill, ALWAYS_IDLE_NOTICE_RE)) errors.push(`${path}: must not set notify_on_idle to always`);
+  return errors;
+}
+
+function checkParentContext(path, body, readBefore, timing) {
+  if (!body?.trim()) return [];
+  const errors = [];
+  if (!prescribes(body, readBefore)) errors.push(`${path}: must read the parent shared-context.md before ${timing}`);
+  if (!prescribes(body, READ_ONLY_CONTEXT_RE)) errors.push(`${path}: must never edit the parent shared-context.md`);
+  return errors;
 }
 
 function extractSupervisionRefs(root, relPath, body, sections) {
@@ -183,6 +212,8 @@ export function checkStewardContract(root) {
 
   const skillSections = h2Sections(skill);
   const agentSections = h2Sections(agent);
+  const host = skillSections.find(({ heading }) => heading === 'Host mechanics')?.body ?? '';
+  errors.push(...checkCoordinatorHost(skillPath, skill, host));
   if (agentSections.some(({ heading }) => LEGACY_STEWARD_HEADING_RE.test(heading) || STEWARD_SECTION_SET.has(heading.toLowerCase()))) {
     errors.push(`${agentPath}: must remain a routing index instead of duplicating Steward framework sections`);
   }
@@ -190,6 +221,9 @@ export function checkStewardContract(root) {
     errors.push(`${skillPath}: must use non-sequential framework sections instead of lifecycle phases`);
   }
   errors.push(...checkRequiredSections(skillPath, 'Steward', skillSections, REQUIRED_STEWARD_SECTIONS));
+  const context = skillSections.find(({ heading }) => heading === 'Context and capability')?.body;
+  errors.push(...checkParentContext(skillPath, context,
+    /\bread the parent's `shared-context\.md` before framing slices\b/i, 'framing slices'));
   const productionSection = skillSections.find((section) => section.heading === 'Production commitments');
   if (productionSection && /\bverbatim\s+user\b/i.test(productionSection.body)) {
     errors.push(`${skillPath}: Production commitments must pass Steward's resolved direction rather than verbatim user text`);
@@ -197,9 +231,16 @@ export function checkStewardContract(root) {
   if (productionSection && /\bunconstrained\b/i.test(productionSection.body)) {
     errors.push(`${skillPath}: Production commitments must bound root reads and edits rather than leaving root work unconstrained`);
   }
-  const confidenceSection = skillSections.find((section) => section.heading === 'Confidence');
-  if (confidenceSection && /\brerun the critic if deliverables change\b/i.test(confidenceSection.body)) {
-    errors.push(`${skillPath}: Confidence must bound rework-critic reruns rather than looping whenever deliverables change`);
+  const confidence = skillSections.find((section) => section.heading === 'Confidence')?.body.trim();
+  if (confidence) {
+    if (!prescribes(confidence, SKIP_REWORK_CRITIC_RE) || !/\bcoordinated child\b/i.test(confidence)
+      || !/\bparent\b[^.]*\bcombined critic\b[^.]*\bauthoriz\w*\b/i.test(confidence)) {
+      errors.push(`${skillPath}: must let a coordinated child defer duplicate review to the parent critic`);
+    }
+    if (!/\bat most one\s+follow-up critic pass\b/i.test(confidence)
+      || /\brerun the critic if deliverables change\b/i.test(confidence)) {
+      errors.push(`${skillPath}: Confidence must bound rework-critic reruns rather than looping whenever deliverables change`);
+    }
   }
 
   return errors.concat(checkSupervisionRefs(root, 'Steward',
@@ -215,6 +256,12 @@ export function checkJuniorContract(root) {
   const errors = paths.filter((path) => !existsSync(join(root, path))).map((path) => `${path}: missing Junior contract`);
   if (errors.length) return errors;
   const [instructions, skill, agent] = paths.map((path) => readContractBody(root, path));
+  const skillSections = h2Sections(skill);
+  const host = skillSections.find(({ heading }) => heading === 'Host mechanics')?.body ?? '';
+  errors.push(...checkCoordinatorHost(skillPath, skill, host));
+  if (!prescribes(host, /`?kickoff\.agent`?\s*(?::|=|to\b)\s*`?["']poteto["']/i)) {
+    errors.push(`${skillPath}: must route direct execution to a poteto kickoff`);
+  }
 
   const routing = instructions.split(/\r?\n[ \t]*\r?\n/)
     .find((paragraph) => /\binvoke the\s+`junior`\s+skill\b/i.test(paragraph));
@@ -236,19 +283,33 @@ export function checkJuniorContract(root) {
     errors.push(`${skillPath}: must use standing responsibilities instead of sequential headings`);
   }
 
-  const skillSections = h2Sections(skill);
   errors.push(...checkRequiredSections(skillPath, 'Junior', skillSections, REQUIRED_JUNIOR_SECTIONS));
   const coordination = skillSections.find(({ heading }) => heading === 'Workstream coordination');
   if (coordination && /\bverbatim\s+(?:user|upstream)\b/i.test(coordination.body)) {
     errors.push(`${skillPath}: Workstream coordination must pass resolved direction rather than verbatim upstream text`);
+  }
+  if (coordination?.body.trim()) {
+    if (!prescribes(coordination.body, /\bpass the absolute path to `[^`\r\n]*\bshared-context\.md`[^.]*\bkickoff\b/i)) {
+      errors.push(`${skillPath}: must pass the absolute path to shared-context.md in the kickoff`);
+    }
+    errors.push(...checkParentContext(skillPath, coordination.body,
+      /\bread the parent's `shared-context\.md` before planning\b/i, 'planning'));
+    if (!prescribes(coordination.body, SKIP_REWORK_CRITIC_RE) || !/\bcombined alignment critic\b/i.test(coordination.body)) {
+      errors.push(`${skillPath}: must let child Stewards defer duplicate review to the combined alignment critic`);
+    }
   }
   const restraint = skillSections.find(({ heading }) => heading === 'Judgment and restraint');
   if (restraint && /\bunconstrained\b/i.test(restraint.body)) {
     errors.push(`${skillPath}: Judgment and restraint must bound root work`);
   }
   const confidence = skillSections.find(({ heading }) => heading === 'Grounded confidence');
-  if (confidence && /\brerun the critic if deliverables change\b/i.test(confidence.body)) {
-    errors.push(`${skillPath}: Grounded confidence must bound alignment-critic reruns`);
+  if (confidence?.body.trim()) {
+    if (!prescribes(confidence.body, /\brun one\b[^.]*\boutcome critic from `arena cross-judge pool`/i, /`"?poteto"?`/i)) {
+      errors.push(`${skillPath}: Grounded confidence must review direct poteto work with arena cross-judge pool`);
+    }
+    if (/\brerun the critic if deliverables change\b/i.test(confidence.body)) {
+      errors.push(`${skillPath}: Grounded confidence must bound alignment-critic reruns`);
+    }
   }
 
   const skillIndex = skillSections.filter(({ heading }) => heading === 'Supervision skills and principles');

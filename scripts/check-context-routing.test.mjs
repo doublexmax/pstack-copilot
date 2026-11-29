@@ -38,6 +38,9 @@ function stewardFixture(t) {
     ].join('\n'),
     'skills/steward/SKILL.md': [
       'Use [context-routing](../context-routing/SKILL.md). Never invoke `poteto-mode` or `figure-it-out` in the root.',
+      '## Host mechanics',
+      'Set `kickoff.mode` to `"interactive"`.',
+      'Use `notify_on_idle: "once"` for coordinated children.',
       '',
       '## Supervision skills and principles',
       'Invoke `how` and `unslop` by name with the `skill` tool.',
@@ -50,6 +53,7 @@ function stewardFixture(t) {
       '',
       '## Context and capability',
       'Gather context and report gaps.',
+      'Read the parent\'s `shared-context.md` before framing slices. Never edit the parent\'s file.',
       '',
       '## Production commitments',
       'Bound worker slices and probes.',
@@ -61,7 +65,9 @@ function stewardFixture(t) {
       '',
       '- Never verify against mock data.',
       '',
+      'A coordinated child may skip the rework critic on a clean first pass only if the parent owns a combined critic and authorizes it.',
       'Run the critic.',
+      'Run at most one follow-up critic pass when substantive behavior, structure, or facts change.',
     ].join('\n'),
     'agents/steward.agent.md': [
       'Invoke `steward` and `context-routing`, not `poteto-mode` or `figure-it-out`.',
@@ -99,9 +105,14 @@ const juniorFrontmatter = '---\nname: junior\ndescription: "Supervise a rollout 
 function juniorFixture(t) {
   const dir = fixture(t);
   const principles = REQUIRED_STEWARD_PRINCIPLES.map((slug) => `\`${slug}\``).join(', ');
-  writeFileSync(join(dir, juniorInstructions), 'When the user invokes `/junior` or asks to supervise a rollout, invoke the `junior` skill.\n');
+  writeFileSync(join(dir, juniorInstructions), 'Invoke the `junior` skill for rollout supervision.\n');
   writeFileSync(join(dir, juniorSkill), [
     juniorFrontmatter,
+    '## Host mechanics',
+    'Set `kickoff.mode` to `"interactive"`.',
+    'Set `kickoff.agent` to `"poteto"` for direct execution.',
+    'Use `notify_on_idle: "once"` for coordinated children.',
+    '',
     '## Supervision skills and principles',
     'Invoke `how` by name with the `skill` tool.',
     `Read ${principles}.`,
@@ -114,8 +125,12 @@ function juniorFixture(t) {
     '',
     '## Workstream coordination',
     'Share resolved directions.',
+    'Read the parent\'s `shared-context.md` before planning. Never edit the parent\'s file.',
+    'Pass the absolute path to `<session_dir>/files/shared-context.md` in the kickoff.',
+    'If Junior owns the combined alignment critic, tell the child it can skip the rework critic on a clean first pass.',
     '',
     '## Grounded confidence',
+    'For direct `poteto` work, run one outcome critic from `arena cross-judge pool`.',
     'Run at most one follow-up.',
   ].join('\n'));
   writeFileSync(join(dir, juniorAgent), [
@@ -223,6 +238,61 @@ test('Junior supervision indexes must agree and preserve the required principles
   assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: missing required Junior principle ${principle}`]);
 });
 
+test('supervisor contracts require one idle subscription, read-only context, and critic coverage', async (t) => {
+  for (const [mode, makeFixture, check, changes] of [
+    ['junior', juniorFixture, checkJuniorContract, [
+      ['Set `kickoff.agent` to `"poteto"`', 'Never set `kickoff.agent` to `"poteto"`', 'must route direct execution to a poteto kickoff'],
+      ['Pass the absolute path', 'Do not pass the absolute path', 'must pass the absolute path to shared-context.md in the kickoff'],
+      ['Pass the absolute path to `<session_dir>/files/shared-context.md` in the kickoff.', 'Pass the absolute path to `overview.md` in the kickoff.',
+        'must pass the absolute path to shared-context.md in the kickoff', 'Pass the absolute path to `<session_dir>/files/shared-context.md` in the kickoff.'],
+      ['Read the parent\'s `shared-context.md`', 'Do not read the parent\'s `shared-context.md`',
+        'must read the parent shared-context.md before planning'],
+      ['tell the child it can skip the rework critic', 'do not tell the child it can skip the rework critic',
+        'must let child Stewards defer duplicate review to the combined alignment critic'],
+      ['run one outcome critic', 'do not run one outcome critic', 'Grounded confidence must review direct poteto work with arena cross-judge pool'],
+      ['direct `poteto` work', 'Steward work', 'Grounded confidence must review direct poteto work with arena cross-judge pool'],
+      ['For direct `poteto` work, run one outcome critic from `arena cross-judge pool`.', '',
+        'Grounded confidence must review direct poteto work with arena cross-judge pool',
+        'For direct `poteto` work, run one outcome critic from `arena cross-judge pool`.'],
+    ]],
+    ['steward', stewardFixture, checkStewardContract, [
+      ['Read the parent\'s `shared-context.md`', 'Never read the parent\'s `shared-context.md`',
+        'must read the parent shared-context.md before framing slices'],
+      ['Read the parent\'s `shared-context.md` before framing slices. Never edit the parent\'s file.', '## Notes\n$&',
+        ['must read the parent shared-context.md before framing slices', 'must never edit the parent shared-context.md']],
+      ['may skip the rework critic', 'may not skip the rework critic', 'must let a coordinated child defer duplicate review to the parent critic'],
+      [' and authorizes it', '', 'must let a coordinated child defer duplicate review to the parent critic'],
+      ['Run at most one follow-up critic pass when substantive behavior, structure, or facts change.', 'Review again as needed.',
+        'Confidence must bound rework-critic reruns rather than looping whenever deliverables change'],
+    ]],
+  ]) {
+    await t.test(mode, (t) => {
+      const dir = makeFixture(t);
+      const name = `skills/${mode}/SKILL.md`;
+      const file = join(dir, name);
+      const body = readFileSync(file, 'utf8');
+      assert.deepEqual(check(dir), []);
+      for (const [before, after, messages, note] of [
+        ['Set `kickoff.mode` to `"interactive"`', 'Never set `kickoff.mode` to `"interactive"`', 'must set kickoff.mode to interactive'],
+        ['Use `notify_on_idle: "once"`', 'Omit `notify_on_idle`', 'must set notify_on_idle to once'],
+        ['Use `notify_on_idle: "once"`', 'Do not use `notify_on_idle: "once"`', 'must set notify_on_idle to once'],
+        ['`notify_on_idle: "once"`', '`notify_on_idle: "always"`', ['must set notify_on_idle to once', 'must not set notify_on_idle to always']],
+        ['Use `notify_on_idle: "once"` for coordinated children.', '$& Leave `notify_on_idle` set to `"always"`.',
+          'must not set notify_on_idle to always'],
+        ['Never edit the parent\'s file.', 'Edit the parent\'s file.', 'must never edit the parent shared-context.md'],
+        ...changes,
+      ]) {
+        assert.ok(body.includes(before), `Missing fixture text ${before}`);
+        writeFileSync(file, body.replace(before, after) + (note ? `\n\n## Notes\n${note}\n` : ''));
+        assert.deepEqual(check(dir), [messages].flat().map((message) => `${name}: ${message}`));
+      }
+      writeFileSync(file, body.replace('Use `notify_on_idle: "once"` for coordinated children.',
+        'Never set `notify_on_idle` to `"always"`. Set `notify_on_idle` to `"once"` for coordinated children.'));
+      assert.deepEqual(check(dir), []);
+    });
+  }
+});
+
 test('Steward contract fixtures enforce unordered non-empty sections and index-only agent headings', async (t) => {
   const instructions = 'always-on/copilot-instructions.md';
   const skill = 'skills/steward/SKILL.md';
@@ -234,9 +304,9 @@ test('Steward contract fixtures enforce unordered non-empty sections and index-o
     const dir = stewardFixture(t);
     const file = join(dir, skill);
     const body = readFileSync(file, 'utf8');
-    const [preamble, supervision, ...sections] = body.split(/(?=^## )/m);
+    const [preamble, host, supervision, ...sections] = body.split(/(?=^## )/m);
     assert.equal(sections.length, 4);
-    writeFileSync(file, [preamble, supervision, ...sections.reverse()].join('\n'));
+    writeFileSync(file, [preamble, host, supervision, ...sections.reverse()].join('\n'));
     assert.deepEqual(checkStewardContract(dir), []);
   });
   for (const name of [instructions, skill, agent]) {

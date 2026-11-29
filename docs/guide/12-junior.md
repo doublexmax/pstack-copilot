@@ -25,8 +25,8 @@ coordinator further from the work.
 flowchart TD
 	G["Guiding context, scenarios, and pillars"] --> J["Junior interprets intent and checks evidence"]
 	J --> R["Findings and open decisions"]
-	J --> S["Zero, one, or several Stewards"]
-	S --> W["poteto-mode workers as needed"]
+	J --> S["Zero, one poteto-mode session, or Steward sessions"]
+	S -->|Steward delegates| W["poteto-mode workers as needed"]
 ```
 
 The four responsibilities below apply throughout the work. They are not stages.
@@ -43,40 +43,67 @@ trade-offs, gaps in intent, or useful proposals outside the agreed scope.
 Junior uses brief reads or a read-only scout to check readiness. It leaves
 healthy components and those that already meet the need untouched. When no
 change is needed, Junior reports what the evidence supports without assigning
-work. When one owner can handle the change or repair, Junior reuses a suitable
-session or starts one Steward. It involves several only when distinct outcomes
-need separate owners and Junior needs to settle how they fit together.
+work. When the evidence points to one bounded repair with clear scope, no open
+product decisions, and no dependencies between workstreams, Junior gives it
+directly to one `poteto-mode` project session in the App or one bounded `task`
+in the terminal. Junior reuses a suitable session when possible. It involves a
+Steward when the outcome needs discovery, several workers, or local judgment.
+It involves several Stewards only when distinct outcomes need separate owners
+and Junior must settle how they fit together.
 
 ### Workstream coordination
 
-Junior uses the guiding context and its findings to define an outcome and
-guardrails for each Steward. A Steward decides how to investigate, build, and
-prove its part. Junior settles decisions where workstreams meet and shares
-findings across sessions. When Junior is a coordinated child, it sends findings
-and questions back to its parent with `send_session_message`.
+Junior defines an outcome and guardrails for each child, then lets the child
+decide how to investigate, build, and prove its part. Junior records resolved
+scenarios, pillars, interface shapes, and environment or test resource
+reservations in `<session_dir>/files/shared-context.md` without secrets. Each
+local kickoff gives the child the absolute path to this read-only contract.
+When a cloud or remote child cannot read the path, the kickoff includes the
+resolved contract. Junior updates its own file before sending just the changes
+through `send_session_message`. If a parent supplies a path to its contract,
+Junior reads the parent's file before planning and never edits it.
 
-In a single-repository split, `create_session` gives each Steward a separate
-branch and worktree. `get_changes_overview` shows one child's diff at a time.
-Each Steward keeps repository edits in its own worktree and hands off a
-committed branch or a clean diff. Stewards do not edit a shared directory
-outside their worktrees.
+Junior uses `workspace_type: "worktree"` for both Steward and direct
+`poteto` repository children. Each child keeps edits in its own worktree. It
+sends questions and blockers upstream with `send_session_message` instead of
+opening an isolated `ask_user` prompt. It sends its final commit SHA or clean
+diff and verification evidence through the same tool. `get_changes_overview`
+shows one child's diff at a time.
 
 ### Grounded confidence
 
-Junior waits for every participating Steward to finish its verification and
-any rework critic it runs, send its final handoff, and go idle. Only then does
-Junior integrate changes, run the combined scenario check, or start the
-alignment critic. It never starts those checks from files in a running
-Steward's worktree while verification or a rework critic is still in progress.
+Junior waits for every participating child to finish verification and any
+local rework critic, send its final handoff, and go idle. Only then does Junior
+integrate changes, run scenario checks, or start a critic. It never starts
+those checks from a running child's worktree.
 
-For a split within one repository, Junior has an integration worker or session
-merge, cherry-pick, or apply the accepted branches or diffs into one runnable
+Within one repository, Junior has an integration worker or session merge,
+cherry-pick, or apply the accepted branches or diffs into one runnable
 integration checkout. For a cross-repository split, Junior runs the accepted
-revisions together. It checks the combined business scenarios end to end and
-runs one read-only alignment critic from `arena cross-judge pool` against that
-same result. Separate passing tests do not prove that the work fits together.
-Junior uses `archive_session` only after combined verification passes and the
-target branch or pull request holds the accepted changes.
+revisions together. It checks the business scenarios end to end.
+
+- With multiple coordinated children, Junior runs one read-only alignment
+  critic from `arena cross-judge pool` on the integrated checkout. It gives the
+  critic the exact upstream words and constraints, Junior's `overview.md`
+  and `shared-context.md`, and every child's handoff and `overview.md`.
+  The critic checks whether scenarios and pillars hold where changes meet
+  and whether Junior or its children drifted from upstream intent or caused
+  friction for users. Junior tells Stewards they may defer duplicate review
+  if local verification passes on the first attempt. Stewards still run their
+  critic after substantive rework or when verification finds risk outside the
+  shared interface.
+- With a single Steward child, Steward runs the rework critic. Junior does not
+  repeat it.
+- For direct `poteto` work or a code change from a bounded terminal `task`,
+  Junior runs one read-only outcome critic from `arena cross-judge pool`
+  before acceptance. The critic reviews the integrated commit or diff
+  against the exact upstream words and constraints, Junior's `overview.md`,
+  the business scenarios, and the architectural pillars.
+
+If substantive changes follow, Junior reruns the affected checks and runs at most
+one follow-up critic pass. For either agent, Junior uses `archive_session` only
+after verification passes and the target branch or pull request holds the
+integrated changes.
 
 ## Resume rollout checks
 
@@ -120,8 +147,9 @@ Check the staging canaries hourly for the next day. Leave changes for review and
 ```
 
 Junior checks the purchase and retry results against the total and payment
-rules. If both paths work, it leaves them alone. If only retries fail, one
-Steward can own the repair. If checkout and payment each need a change, Junior
+rules. If both paths work, it leaves them alone. If it finds a bounded retry
+repair that needs no decisions across workstreams, it can send it straight to
+one `poteto-mode` session. If checkout and payment each need a change, Junior
 can involve separate Stewards, settle the shared contract, and verify both
 changes together.
 
@@ -160,8 +188,17 @@ In the GitHub Copilot App, select the `junior` agent or send this in a conversat
 ```
 
 The App exposes `create_session`, `send_session_message`, `get_sessions_status`,
-`get_session`, and `save_session_automation`. Use the App when you need separate
-Steward sessions or cross-repository checkouts.
+`get_session`, and `save_session_automation`. Use the App for separate
+sessions, cross-repository checkouts, or durable checks. Start Junior in
+`interactive` mode when waiting across turns for handoffs or automation wakes.
+If you start in `autopilot`, expect continuation nudges until the handoffs or
+wakes settle.
+
+Junior uses `kickoff.agent: "steward"` for outcomes that need local ownership
+and `kickoff.agent: "poteto"` for a direct repair. Both use
+`kickoff.mode: "interactive"` and `coordinate_with_creator: true`. Junior uses
+`notify_on_idle: "once"` to receive errors and one idle notice. Children still
+send explicit handoffs, questions, and blockers through `send_session_message`.
 
 For work in one checkout, start Junior from the terminal:
 

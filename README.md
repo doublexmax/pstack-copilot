@@ -204,14 +204,25 @@ five end-to-end workflows, layer-switching commands, and common pitfalls.
 Give `/junior` an outcome, the business scenarios it must support, the
 architectural pillars, and the boundaries. You do not need to assign work or
 request multiple sessions. Junior checks live state against your scenarios and
-pillars, then decides whether to involve zero, one, or several Stewards.
+pillars before assigning work. It leaves healthy work alone and hands a bounded
+repair directly to one `poteto-mode` session when no product decisions or
+dependencies between workstreams remain. It uses Stewards for outcomes that
+need discovery, multiple workers, or local judgment.
 
 Use `/steward` when one session can own the outcome, even if it needs several
 workers. Opt in to Junior when the outcome needs oversight across related work.
 
 In the GitHub Copilot App, send `/junior` in a conversation or select the `junior`
-agent. Use the App for separate Steward worktrees, cross-repository sessions,
-or durable session automation.
+agent. Use the App for separate worktrees, cross-repository sessions, or durable
+session automation. Start a multi-session Junior or Steward coordinator in
+`interactive` mode when waiting across turns for handoffs or automation wakes.
+Children report through `send_session_message`. A one-time idle subscription
+keeps error notices and the first idle notice.
+
+Junior shares a read-only `shared-context.md` with local children and includes
+the contract in the kickoff when remote children cannot read the file. Junior
+runs a combined critic for multiple children and an outcome critic for a direct
+repair. A single Steward runs its own critic.
 
 From the terminal, `copilot --agent junior` and `pstack --agent junior` work
 within one checkout. The terminal CLI lacks `create_session` and
@@ -228,9 +239,9 @@ Checkout owns the total. The payment API must deduplicate retries with the same 
 Check the staging canaries hourly for the next day. Leave changes for review and do not deploy.
 ```
 
-Junior checks the canaries and leaves healthy components untouched. It can
-report a healthy rollout without assigning work, use one Steward for a single
-repair, or coordinate several when the repairs need separate owners.
+Junior checks the canaries before assigning work. If only a bounded retry
+repair remains, one `poteto-mode` session can handle it. If checkout and payment
+need separate owners, Junior can coordinate Stewards and verify both paths together.
 
 In the App, you can also ask Junior to coordinate an outcome across repositories:
 

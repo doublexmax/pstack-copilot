@@ -1,6 +1,6 @@
 ---
 name: junior
-description: "Supervise rollouts and outcomes across related tracks. Interpret guiding context, business scenarios, and architectural pillars to assess live state and decide whether to involve zero, one, or several Steward sessions. Opt in with '/junior' or '--agent junior', or ask to 'monitor and resolve issues with', 'monitor and resolve any issues with', 'check and resolve across', 'supervise this rollout', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'. Use steward when one session owns a single outcome, or poteto-mode for direct engineering execution."
+description: "Supervise rollouts and outcomes across related tracks. Interpret guiding context, business scenarios, and architectural pillars to assess live state and decide whether to involve zero sessions, a direct poteto-mode session, or one or several Steward sessions. Opt in with '/junior' or '--agent junior', or ask to 'monitor and resolve issues with', 'monitor and resolve any issues with', 'check and resolve across', 'supervise this rollout', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'. Use steward when one session owns a single outcome, or poteto-mode for direct engineering execution."
 ---
 
 # junior
