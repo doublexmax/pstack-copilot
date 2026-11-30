@@ -5,12 +5,11 @@ engineering task, and it picks a playbook, applies the engineering principles, a
 the result against the real artifact. Every [`poteto-worker`](../../agents/poteto-worker.agent.md)
 runs that same contract on its delegated slice.
 
-Clean code can pass every test and still solve the wrong problem. Once `poteto-mode` makes
-individual slices reliable, [`/steward`](../../skills/steward/SKILL.md) provides the highest
-layer of value above it. You hand Steward an intended outcome, and Steward researches missing
-context, checks available tools, and directs its own team of `poteto-worker` subagents and
-`poteto-mode` project sessions across repository and non-repository deliverables. That can
-mean code and tests in a worktree alongside a design, document, script, or media file outside it.
+Clean code can pass every test and still solve the wrong problem. Use
+[`/steward`](../../skills/steward/SKILL.md) when one session can own the outcome. Steward
+researches missing context, checks available tools, and directs `poteto-worker` subagents
+and `poteto-mode` project sessions. That can mean code and tests in a worktree alongside
+a design, document, script, or media file outside it.
 
 ## Choose the right layer
 
@@ -62,6 +61,10 @@ observable unknowns with direct checks or cheap probes first. It checks availabl
 such as the browser, `image_generation`, and MCP servers as well as local shell tools before
 turning to external dependencies.
 
+If a coordinating parent supplies a path to `shared-context.md`, Steward reads it before
+framing slices. The parent's pillars, contracts, and resource reservations bind the work.
+Steward never edits that file.
+
 If a missing reference, conflicting fact, or tool limit would change the build, format,
 or quality you can get, Steward finishes discovery before it starts production. It updates
 `overview.md` and presents its findings and viable options that preserve your goal rather
@@ -98,11 +101,20 @@ invoke `poteto-mode` or `figure-it-out` in its own session.
   it once the run settles.
 - From a chat without a repository, Steward uses `create_session` when a worker needs
   repository access or its own branch or PR. It starts a `poteto-mode` project session
-  with `coordinate_with_creator: true` and `notify_on_idle: "always"`. It sends
-  coordinator-authored briefs with `send_session_message`, omitting `source_user_message`
-  unless relaying an explicit user restriction or permission, and inspects changes with
-  `get_changes_overview`. Standalone deliverables can go to `poteto-worker` without a
-  repository session.
+  with `coordinate_with_creator: true`, `kickoff.mode: "interactive"`, and
+  `notify_on_idle: "once"` for error notices and one idle notice. Children send explicit
+  handoffs, questions, and blockers through `send_session_message`. Steward sends briefs
+  through the same tool and omits `source_user_message` unless relaying an explicit user
+  restriction or permission.
+  It inspects changes with `get_changes_overview`. Deliverables that need no checkout can
+  go to `poteto-worker`.
+
+As a coordinated child of [`/junior`](./12-junior.md), Steward sends clarifying questions
+and proposals outside the agreed scope to Junior with `send_session_message` instead
+of opening an isolated `ask_user` prompt. Junior coordinates decisions that affect more
+than one session. In the App, start Steward in `interactive` mode when coordinating
+multiple sessions and waiting across turns for handoffs or scheduled checks.
+If you start in `autopilot`, expect continuation nudges until those handoffs or checks settle.
 
 Before each managed delegate or session kickoff, Steward invokes
 [context routing](../../skills/context-routing/SKILL.md). It copies the resolver's literal
@@ -125,11 +137,21 @@ role. It checks factual claims and edits to tests or comparators against reposit
 and session artifacts. It contacts the worker only when evidence refutes a claim. Double
 neither writes code nor prescribes fixes.
 
-Before returning multi-file or multi-step work, Steward verifies scope fit, consistent
-numbers and denominators, and plain reader-facing wording free of coded shorthand against
-`overview.md` itself, then runs one single-pass, read-only `general-purpose` rework critic.
-The critic uses `arena cross-judge pool`. Steward prefers a model vendor family different
-from both Steward and the worker, then one different from the worker, then `--member 0`.
+Before returning multi-file or multi-step work, Steward always checks scope fit,
+numbers and denominators, and plain wording free of coded shorthand against `overview.md`.
+It does this even when its parent owns the combined critic.
+
+A coordinated Steward may skip its rework critic only when the parent authorizes it and
+local verification passes on the first attempt without finding risk outside the shared
+interface. The final `send_session_message` handoff says the parent's combined critic will
+review the work and includes the commit SHA or diff summary, verification evidence, and
+the child's `<session_dir>/files/overview.md` path. Steward runs its own critic when it
+works alone, needs substantive rework, or finds risk outside the shared interface.
+
+When local review is needed, Steward runs one single-pass, read-only `general-purpose`
+rework critic. The critic uses `arena cross-judge pool`. Steward prefers a model vendor
+family different from both Steward and the worker, then one different from the worker,
+then `--member 0`.
 
 Steward asks the critic both whether Steward's direction drifted from or diluted your intent
 and what practical experience friction would make you send the result back. It shares your

@@ -30,7 +30,7 @@ node ~/.copilot/pstack/scripts/install-always-on.mjs
 That one command does five things:
 
 1. Splices a short block into `~/.copilot/copilot-instructions.md`, which Copilot loads into the system prompt of every session in every directory. From then on you describe the task and the mode is already on.
-2. Installs and refreshes the five pstack agents under `~/.copilot/agents/`, preserving any unrelated custom agents you keep there.
+2. Installs and refreshes the six pstack agents under `~/.copilot/agents/`, preserving any unrelated custom agents you keep there.
 3. Adds the absolute `~/.copilot` path to `trustedFolders` in `~/.copilot/config.json`, preserving any folders you already trusted.
 4. Installs a `pstack` CLI wrapper (`~/.copilot/bin/` shims plus a marked block in your PowerShell profile or shell rc) that runs `copilot --add-dir ~/.copilot ...`, so headless runs can read playbooks and `pstack-models.md`.
 5. Installs direct-exec Node hooks for [context routing](../../skills/context-routing/SKILL.md) and the [Double](../../skills/double/SKILL.md) runtime extension (`~/.copilot/extensions/double/extension.mjs`). Pstack-managed delegates use a resolved tier, and active supervised sessions wake an idle Double child automatically. Ordinary delegates remain unchanged.
@@ -51,7 +51,7 @@ The default installer or `--hooks install` enables them again.
 `--uninstall` cannot be combined with `--hooks`.
 Hook removal preserves your instructions, policy, models, trust, wrappers, and session markers.
 Explicit routing still works, but native correction and durable opt-out tracking do not.
-After re-enabling hooks, submit `/poteto-mode` or `/steward` to clear a previous session opt-out.
+After re-enabling hooks, submit `/poteto-mode`, `/steward`, or `/junior` on its own to clear a previous session opt-out.
 
 If your `config.json` has JSONC comments, use `--skip-trust` to leave that file untouched.
 The installer validates the trust configuration before it writes anything.
@@ -167,8 +167,9 @@ Managed launches copy the resolver's arguments and declaration.
 Native hooks also check them and record decisions in `pstack-context-decisions\<sessionId>`.
 Post-launch observations compare against the saved dispatch decision, even if policy changes while the delegate runs.
 Missing or ambiguous dispatch evidence produces an unverified observation. The binding checker only lints instruction structure.
-Submit the whole command `skip poteto mode` to stand down poteto mode, or `skip steward` or `skip steward mode` to stand down Steward.
-These whole commands also opt managed routing out for the session, and `/poteto-mode` or `/steward` re-enters.
+Send `skip poteto mode` to stand down poteto mode, `skip steward` or `skip steward mode` to stand down Steward, or `skip junior` or `skip junior mode` to stand down Junior.
+Send the command on its own to also opt out of managed routing for the session.
+Send `/poteto-mode`, `/steward`, or `/junior` on its own to re-enter.
 Native hooks preserve that opt-out across same-session resume.
 Disabled hooks and timeouts can bypass native checks, so callers still need explicit routing.
 If the hook executable cannot start, Copilot can deny unrelated tool calls too. Remove the owned hooks with `--hooks remove`.

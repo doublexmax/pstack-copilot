@@ -15,6 +15,7 @@ Here's what you'll learn:
 9. [Make it yours](./09-make-it-yours.md). Your own mode, plus how to test a skill change.
 10. [Recipes and pitfalls](./10-recipes-and-pitfalls.md). Prompts to copy and mistakes to skip.
 11. [Work above `/poteto-mode` with `/steward`](./11-steward.md). Hand off an outcome and steer the work as it changes.
+12. [Coordinate related workstreams with `/junior`](./12-junior.md). Interpret shared architectural direction, check current state, and coordinate Steward sessions when work needs owners.
 
 Read the pages in order the first time. After that, each page stands alone.
 
@@ -33,5 +34,7 @@ You don't need to name a playbook or list skills. "repro first" and a checkable 
 `/poteto-mode` is the core execution layer when you already have one bounded engineering task. Step up to [`/steward`](../../skills/steward/SKILL.md) or launch `copilot --agent steward` when the scope is still open or the goal spans multiple slices and deliverables. Steward holds the intended outcome, flags missing context or tool limits early, and directs [`poteto-worker`](../../agents/poteto-worker.agent.md) subagents and `poteto-mode` project sessions until the combined result matches what you meant.
 
 Switch back to direct engineering with `/poteto-mode`, or stand Steward down for the session with `skip steward`. Read [Work above `/poteto-mode` with `/steward`](./11-steward.md) for how Steward works under the hood and five prompts you can copy.
+
+When a question or outcome spans related workstreams, see [Coordinate related workstreams with `/junior`](./12-junior.md).
 
 Next: [Set up pstack](./01-setup.md).

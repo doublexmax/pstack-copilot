@@ -5,10 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import * as contextHook from './context-hook.mjs';
+import { runHook } from './context-hook.mjs';
 import { configurePolicy, loadContextPolicy, resolveRole, routeToolCall } from './context-routing.mjs';
-
-const { runHook } = contextHook;
 
 const script = fileURLToPath(new URL('./context-hook.mjs', import.meta.url));
 
@@ -117,7 +115,13 @@ test('whole-command opt-out persists on resume, bypasses routing, and explicit r
 });
 
 for (const [phase, promptField] of [['userPromptSubmitted', 'prompt'], ['sessionStart', 'initialPrompt']]) {
-  for (const command of ['skip poteto mode', 'skip steward', 'skip steward mode']) {
+  for (const [command, reentry] of [
+    ['skip poteto mode', '/poteto-mode'],
+    ['skip steward', '/steward'],
+    ['skip steward mode', '/steward'],
+    ['skip junior', '/junior'],
+    ['skip junior mode', '/junior'],
+  ]) {
     test(`${phase} persists ${command} and bypasses routing until re-entry`, (t) => {
       const f = fixture(t);
       const event = launch(f);
@@ -129,7 +133,8 @@ for (const [phase, promptField] of [['userPromptSubmitted', 'prompt'], ['session
       const resumed = runHook('sessionStart', envelope({ source: 'resume' }), { ...f, routing: undefined });
       assert.equal(resumed.record.scope, 'opt-out');
       assert.deepEqual(runHook('preToolUse', event, { ...f, routing: undefined }).output, {});
-      runHook('userPromptSubmitted', envelope({ prompt: '/steward' }), f);
+      const entered = runHook('userPromptSubmitted', envelope({ prompt: reentry }), f);
+      assert.equal(entered.record.reason, 'explicit-re-entry');
       assert.equal(existsSync(state), false);
       assert.deepEqual(runHook('preToolUse', event, f).output, {
         modifiedArgs: { ...event.toolArgs, context_tier: 'long_context' },
@@ -138,12 +143,15 @@ for (const [phase, promptField] of [['userPromptSubmitted', 'prompt'], ['session
   }
 }
 
-test('quoted and extended Steward opt-out commands leave routing active in both prompt phases', (t) => {
+test('quoted and extended supervisor opt-out commands leave routing active in both prompt phases', (t) => {
   const f = fixture(t);
   const event = launch(f);
   const state = join(f.home, 'session-state', 'session-1', 'files', 'pstack-context-opt-out');
   for (const [phase, promptField] of [['userPromptSubmitted', 'prompt'], ['sessionStart', 'initialPrompt']]) {
-    for (const prompt of ['Explain "skip steward".', 'skip steward mode for this turn']) {
+    for (const prompt of [
+      'Explain "skip steward".', 'skip steward mode for this turn',
+      'Explain "skip junior".', '```\nskip junior\n```', 'skip junior mode for this turn',
+    ]) {
       runHook(phase, envelope({ [promptField]: prompt }), f);
       assert.equal(existsSync(state), false);
       assert.deepEqual(runHook('preToolUse', event, f).output, {
@@ -154,7 +162,7 @@ test('quoted and extended Steward opt-out commands leave routing active in both 
 });
 
 test('stdio session-start opt-outs bypass an unavailable routing checkout', (t) => {
-  for (const initialPrompt of ['skip poteto mode', 'skip steward', 'skip steward mode']) {
+  for (const initialPrompt of ['skip poteto mode', 'skip steward', 'skip steward mode', 'skip junior', 'skip junior mode']) {
     const f = fixture(t);
     const result = spawnSync(process.execPath, [script, 'sessionStart', join(f.home, 'missing-checkout')], {
       env: { ...process.env, COPILOT_HOME: f.home }, encoding: 'utf8',
@@ -166,38 +174,35 @@ test('stdio session-start opt-outs bypass an unavailable routing checkout', (t) 
   }
 });
 
-test('the whole /steward command clears opt-out but quoted prose does not', (t) => {
+test('the whole /steward and /junior commands clear opt-out but quoted prose does not', (t) => {
   const f = fixture(t);
   const event = launch(f);
   const state = join(f.home, 'session-state', 'session-1', 'files', 'pstack-context-opt-out');
-  runHook('userPromptSubmitted', envelope({ prompt: 'skip poteto mode' }), f);
-  assert.equal(existsSync(state), true);
-  assert.deepEqual(runHook('userPromptSubmitted', envelope({ prompt: 'Explain "/steward".' }), f), { output: {} });
-  assert.equal(existsSync(state), true);
-  const entered = runHook('userPromptSubmitted', envelope({ prompt: '/steward' }), f);
-  assert.equal(existsSync(state), false);
-  assert.equal(entered.record.reason, 'explicit-re-entry');
-  assert.deepEqual(runHook('preToolUse', event, f).output, {
-    modifiedArgs: { ...event.toolArgs, context_tier: 'long_context' },
-  });
-  runHook('userPromptSubmitted', envelope({ prompt: 'skip poteto mode' }), f);
-  assert.equal(existsSync(state), true);
-  const resumed = runHook('sessionStart', envelope({ initialPrompt: '/steward', source: 'resume' }), f);
-  assert.equal(existsSync(state), false);
-  assert.equal(resumed.record.reason, 'context-routing-ready');
+  for (const command of ['/steward', '/junior']) {
+    runHook('userPromptSubmitted', envelope({ prompt: 'skip poteto mode' }), f);
+    assert.equal(existsSync(state), true);
+    assert.deepEqual(runHook('userPromptSubmitted', envelope({ prompt: `Explain "${command}".` }), f), { output: {} });
+    assert.equal(existsSync(state), true);
+    const entered = runHook('userPromptSubmitted', envelope({ prompt: command }), f);
+    assert.equal(existsSync(state), false);
+    assert.equal(entered.record.reason, 'explicit-re-entry');
+    assert.deepEqual(runHook('preToolUse', event, f).output, {
+      modifiedArgs: { ...event.toolArgs, context_tier: 'long_context' },
+    });
+  }
 });
 
 test('resumed opted-out sessions advertise and accept every registered re-entry command', (t) => {
   const f = fixture(t);
-  assert.deepEqual(contextHook.REENTRY_COMMANDS, ['/poteto-mode', '/steward']);
   runHook('userPromptSubmitted', envelope({ prompt: 'skip poteto mode' }), f);
   const resumed = runHook('sessionStart', envelope({ source: 'resume' }), f);
   assert.equal(resumed.record.scope, 'opt-out');
-  for (const command of contextHook.REENTRY_COMMANDS) {
+  for (const command of ['/poteto-mode', '/steward', '/junior']) {
     assert.ok(resumed.output.additionalContext.includes(command), `Missing ${command} in resume notice`);
     runHook('userPromptSubmitted', envelope({ prompt: 'skip poteto mode' }), f);
     const cleared = runHook('sessionStart', envelope({ initialPrompt: command, source: 'resume' }), f);
     assert.equal(cleared.record.reason, 'context-routing-ready');
+    assert.equal(existsSync(join(f.home, 'session-state', 'session-1', 'files', 'pstack-context-opt-out')), false);
   }
 });
 
