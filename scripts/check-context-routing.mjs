@@ -273,8 +273,8 @@ export function checkJuniorContract(root) {
     .find((paragraph) => /\binvoke the\s+`junior`\s+skill\b/i.test(paragraph));
   if (!routing) {
     errors.push(`${instructionsPath}: missing mode routing reference junior`);
-  } else if (!/\brollouts?\b/i.test(routing)) {
-    errors.push(`${instructionsPath}: Junior routing must cover rollout supervision`);
+  } else if (!/\b(?:workstreams?|steward\s+sessions?)\b/i.test(routing)) {
+    errors.push(`${instructionsPath}: Junior routing must cover workstream or Steward coordination`);
   }
   const [skillDescription, agentDescription] = [skillPath, agentPath].map((path) =>
     readFileSync(join(root, path), 'utf8').split(/^---\r?$/m, 3)[1]

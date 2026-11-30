@@ -81,11 +81,10 @@ test('README introduces Steward and Junior and links their guides before direct 
   assert.match(readme.slice(steward, junior), /\]\(\.\/docs\/guide\/11-steward\.md\)/);
   const coordination = readme.slice(junior, usage);
   assert.match(coordination, /\]\(\.\/docs\/guide\/12-junior\.md\)/);
-  assert.ok([...coordination.matchAll(/^\/junior .+/gm)].length >= 2, 'Missing Junior prompts');
   assert.match(coordination, /GitHub Copilot App[\s\S]*`copilot --agent junior`/);
-  assert.match(coordination, /^\/junior Monitor and resolve .+rollout/m);
-  assert.match(coordination, /hands a bounded\s+repair directly to one `poteto-mode` session/);
-  assert.match(coordination, /`interactive` mode[\s\S]*read-only `shared-context\.md`[\s\S]*combined critic/);
+  assert.match(coordination, /one bounded fix[\s\S]*?`poteto-mode`/);
+  assert.match(coordination, /`shared-context\.md`[\s\S]*?branches or revisions work together/);
+  assert.match(coordination, /^\/junior Check .+[\s\S]*^\/junior Coordinate .+ across .+ repositories\./m);
   assert.match(readme, /\[Steward guide\]\(\.\/docs\/guide\/11-steward\.md\)\r?\n\| \[Junior guide\]\(\.\/docs\/guide\/12-junior\.md\)/);
   const examples = readme.match(/<summary>all the examples<\/summary>([\s\S]*?)<\/details>/)?.[1];
   assert.match(examples ?? '', /^junior:\s+\/junior /m);
@@ -179,25 +178,18 @@ test('Junior guide explains cross-session coordination and gives commands to cop
   const guide = readFileSync(guideUrl, 'utf8');
   const lines = guide.split(/\r?\n/);
   assert.equal(lines[0], '# Coordinate related workstreams with `/junior`');
-  for (const section of ['Choose the right layer', 'How Junior works', 'Examples', 'Switch layers cleanly']) {
-    assert.ok(lines.includes(`## ${section}`), `Missing Junior guide section: ${section}`);
-  }
+  assert.deepEqual(lines.filter((line) => line.startsWith('## ')), [
+    '## Choose the right layer', '## How Junior works', '## Examples', '## Switch layers cleanly',
+  ]);
+  assert.match(guide, /\| `\/junior` \| Related workstreams .+ Steward sessions\./);
   for (const responsibility of ['Direction and fundamentals', 'Judgment and restraint', 'Workstream coordination', 'Grounded confidence']) {
     assert.ok(lines.includes(`### ${responsibility}`), `Missing Junior responsibility: ${responsibility}`);
   }
-  const diagram = guide.match(/^```mermaid\r?\n([\s\S]*?)^```\r?$/m)?.[1] ?? '';
-  assert.match(diagram, /\["Guiding context, scenarios, and pillars"\] --> \w+\["Junior /);
-  assert.match(diagram, / --> \w+\["Findings and open decisions"\]/);
-  assert.match(diagram, /\["Zero, one poteto-mode session, or Steward sessions"\]/);
-  assert.match(guide, /`<session_dir>\/files\/shared-context\.md`[\s\S]*absolute path to this read-only contract/);
-  const examples = [...guide.matchAll(/^```(?:bash|text)\r?\n([\s\S]*?)^```\r?$/gm)]
-    .flatMap(([, example]) => example.trimEnd().split(/\r?\n/));
-  for (const command of [
-    'copilot --agent junior', 'pstack --agent junior', '/junior', '/steward', '/poteto-mode', 'skip junior', 'skip junior mode',
-  ]) {
-    assert.ok(examples.includes(command), `Missing Junior command example: ${command}`);
+  assert.match(guide, /`<session_dir>\/files\/shared-context\.md`[\s\S]*?absolute path and reads the file without editing it/);
+  const switching = guide.split('## Switch layers cleanly')[1];
+  for (const command of ['/steward', '/poteto-mode', 'skip junior', 'skip junior mode']) {
+    assert.ok(switching.includes(`\`${command}\``), `Missing Junior command: ${command}`);
   }
-  assert.ok(examples.filter((line) => line.startsWith('/junior ')).length >= 2, 'Missing Junior prompts');
   const targets = [...guide.matchAll(/\]\(([^)\s]+)\)/g)].map(([, target]) => target);
   for (const target of ['./README.md', './02-poteto-mode.md', './11-steward.md', '../../skills/junior/SKILL.md']) {
     assert.ok(targets.includes(target), `Missing Junior guide link: ${target}`);
@@ -210,30 +202,29 @@ test('Junior guide explains cross-session coordination and gives commands to cop
   }
 });
 
-test('Junior guide leads with the App for rollout supervision and separate Steward sessions', () => {
+test('Junior guide gives two workstream examples and explains when to use the App', () => {
   const guide = readFileSync(new URL('../docs/guide/12-junior.md', import.meta.url), 'utf8');
   const examples = guide.split('## Examples')[1].split('## Switch layers cleanly')[0];
-  assert.match(examples, /GitHub Copilot App[\s\S]*^\/junior Monitor and resolve .+rollout/m);
+  assert.deepEqual(examples.match(/^### .+/gm), [
+    '### Check current state before assigning work', '### Coordinate a feature across Steward workstreams',
+  ]);
+  assert.match(examples, /GitHub Copilot App[\s\S]*^\/junior Check .+/m);
+  assert.match(examples, /without\s+starting any sessions[\s\S]*?straight to `poteto-mode`[\s\S]*?briefs a Steward/);
+  assert.match(examples, /^\/junior Coordinate .+[\s\S]*?`shared-context\.md`[\s\S]*?both revisions running together/m);
   const switching = guide.split('## Switch layers cleanly')[1];
-  assert.match(switching, /GitHub Copilot App[\s\S]*^\/junior\r?$[\s\S]*^copilot --agent junior\r?$/m);
+  assert.match(switching, /GitHub Copilot App[\s\S]*^\/junior\r?$[\s\S]*^copilot --agent junior\r?$[\s\S]*^pstack --agent junior\r?$/m);
   assert.match(switching, /`interactive` mode when waiting across turns/);
-  assert.match(switching, /`kickoff\.agent: "poteto"`[\s\S]*`kickoff\.mode: "interactive"`/);
-  assert.match(switching, /`notify_on_idle: "once"` to receive errors and one idle notice/);
-  assert.match(switching, /terminal CLI does not expose `create_session` or `send_session_message`/);
+  assert.match(switching, /`save_session_automation` can schedule checks at least 30 minutes apart\.\s+Clear[\s\S]*?`save_workflow` starts a fresh, uncoordinated\s+session on each run rather than waking Junior/);
 });
 
-test('Junior guide covers durable wakes and the order for verifying Steward work together', () => {
+test('Junior guide explains how to verify joined workstreams without duplicate review', () => {
   const guide = readFileSync(new URL('../docs/guide/12-junior.md', import.meta.url), 'utf8');
-  const rolloutChecks = guide.split('## Resume rollout checks')[1].split('## Examples')[0];
-  assert.match(rolloutChecks, /`save_session_automation`\s+to wake the same session/);
-  assert.match(rolloutChecks, /`clear: true` on the session\s+that owns it/);
-  assert.match(rolloutChecks, /`schedule` to `create_session`[\s\S]*`send_session_message`/);
-  assert.match(rolloutChecks, /`save_workflow`[\s\S]*new, uncoordinated session/);
-  const confidence = guide.split('### Grounded confidence')[1].split('## Resume rollout checks')[0];
-  assert.match(confidence, /rework critic, send its final handoff, and go idle[\s\S]*one runnable\s+integration checkout[\s\S]*`archive_session` only\s+after verification passes/);
-  assert.match(confidence, /multiple coordinated children[\s\S]*`arena cross-judge pool`[\s\S]*may defer duplicate review[\s\S]*after substantive rework/);
-  assert.match(confidence, /a single Steward child, Steward runs the rework critic\. Junior does not\s+repeat it/);
-  assert.match(confidence, /direct `poteto` work[\s\S]*outcome critic from `arena cross-judge pool`/);
+  const confidence = guide.split('### Grounded confidence')[1].split('## Examples')[0];
+  assert.match(confidence, /final handoffs and confirms the children are idle before\s+integrating work[\s\S]*?business scenarios end to end/);
+  assert.match(confidence, /multiple children[\s\S]*?one combined alignment critic from\s+`arena cross-judge pool`[\s\S]*?may skip a duplicate critic on a\s+clean first pass[\s\S]*?after substantive rework/);
+  assert.match(confidence, /a single Steward, Junior leaves the rework critic to Steward/);
+  assert.match(confidence, /direct `poteto` work[\s\S]*?one outcome critic from `arena cross-judge pool`/);
+  assert.match(confidence, /archives children only after verifying the integrated changes/);
 });
 
 test('README custom additions include Double, Steward, and Junior', () => {

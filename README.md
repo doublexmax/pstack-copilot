@@ -38,9 +38,9 @@ Steward gathers context, flags missing inputs or tool limits, and directs
 `poteto-worker` subagents and `poteto-mode` sessions. It checks code and other
 deliverables against the outcome you agreed on.
 
-**[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it to supervise a
-rollout or assess an outcome across related work. Junior checks live state
-against your guiding context and coordinates Stewards only when needed.
+**[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it to coordinate
+related Steward workstreams. Junior checks current state against your shared
+business scenarios and architectural pillars before assigning work.
 
 **`double` checks claims against real artifacts.** run
 [`/double`](./skills/double/SKILL.md) inside a worker session, or let steward
@@ -102,8 +102,8 @@ work at the layer your problem calls for:
   task, such as a bug fix, refactor, or scoped feature. `poteto-mode` is already
   on after the always-on install, or type `/poteto-mode` explicitly if you
   skipped that step.
-- **opt in to [`/junior`](#junior-coordinator).** Use Junior when you need
-  to supervise a rollout or check live findings across related work.
+- **opt in to [`/junior`](#junior-coordinator).** Use Junior when related
+  workstreams share architectural direction or need separate Stewards.
 
 delegate context defaults to `always_long`. managed launches require long-context
 support for the selected model and tool, and block aliases or unproven support.
@@ -203,51 +203,30 @@ five end-to-end workflows, layer-switching commands, and common pitfalls.
 
 ## junior coordinator
 
-Give `/junior` an outcome, the business scenarios it must support, the
-architectural pillars, and the boundaries. You do not need to assign work or
-request multiple sessions. Junior checks live state against your scenarios and
-pillars before assigning work. It leaves healthy work alone and hands a bounded
-repair directly to one `poteto-mode` session when no product decisions or
-dependencies between workstreams remain. It uses Stewards for outcomes that
-need discovery, multiple workers, or local judgment.
+Give `/junior` the business scenarios, architectural pillars, and limits
+that related workstreams share. You do not need to split the work or request
+multiple sessions up front. Junior checks current behavior before assigning
+work. If the scenarios already pass, it reports the evidence without assigning
+work. If there's one bounded fix, it can go straight to `poteto-mode`. Use
+`/steward` when one session can own the whole outcome.
 
-Use `/steward` when one session can own the outcome, even if it needs several
-workers. Opt in to Junior when the outcome needs oversight across related work.
+When related workstreams need separate owners, Junior briefs the Stewards,
+records their shared contract in `shared-context.md`, and verifies that the
+accepted branches or revisions work together.
 
-In the GitHub Copilot App, send `/junior` in a conversation or select the `junior`
-agent. Use the App for separate worktrees, cross-repository sessions, or durable
-session automation. Start a multi-session Junior or Steward coordinator in
-`interactive` mode when waiting across turns for handoffs or automation wakes.
-Children report through `send_session_message`. A one-time idle subscription
-keeps error notices and the first idle notice.
+In the GitHub Copilot App, send `/junior` or select the `junior` agent for
+separate sessions or cross-repository work. For one checkout, run
+`copilot --agent junior` or `pstack --agent junior` in the terminal.
 
-Junior shares a read-only `shared-context.md` when work spans multiple children
-or needs a shared contract. When remote or cloud children cannot read the file,
-Junior sends the contract and readable handoff evidence in the kickoff or
-through `send_session_message`. Junior runs a combined critic for multiple
-children and an outcome critic for a direct repair. A single Steward runs its
-own critic.
-
-From the terminal, `copilot --agent junior` and `pstack --agent junior` work
-within one checkout. The terminal CLI lacks `create_session` and
-`send_session_message`. Junior can assess live state and delegate bounded
-`task` work there. Send `skip junior` or `skip junior mode` on its own to stand
-Junior down.
-
-Ask Junior for the rollout outcome without assigning work:
+Ask Junior to check shared behavior before assigning work:
 
 ```text
-/junior Monitor and resolve any issues with the checkout rollout in staging.
-Shoppers must see the final total and must not be charged twice if they retry a payment.
-Checkout owns the total. The payment API must deduplicate retries with the same idempotency key.
-Check the staging canaries hourly for the next day. Leave changes for review and do not deploy.
+/junior Check that the dashboard and import tool reject the same invalid dates.
+The shared validation package owns the date rules.
+Check both callers before assigning work. Leave any changes for review.
 ```
 
-Junior checks the canaries before assigning work. If only a bounded retry
-repair remains, one `poteto-mode` session can handle it. If checkout and payment
-need separate owners, Junior can coordinate Stewards and verify both paths together.
-
-In the App, you can also ask Junior to coordinate an outcome across repositories:
+Ask Junior to coordinate work across repositories:
 
 ```text
 /junior Coordinate ticket export across the Support Dashboard and Tickets API repositories.

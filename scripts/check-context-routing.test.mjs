@@ -102,12 +102,12 @@ test('the repository satisfies the Steward contract and skill exposure index', (
 const juniorInstructions = 'always-on/copilot-instructions.md';
 const juniorSkill = 'skills/junior/SKILL.md';
 const juniorAgent = 'agents/junior.agent.md';
-const juniorFrontmatter = '---\nname: junior\ndescription: "Supervise a rollout when asked."\n---\n';
+const juniorFrontmatter = '---\nname: junior\ndescription: "Coordinate related workstreams."\n---\n';
 
 function juniorFixture(t) {
   const dir = fixture(t);
   const principles = REQUIRED_STEWARD_PRINCIPLES.map((slug) => `\`${slug}\``).join(', ');
-  writeFileSync(join(dir, juniorInstructions), 'Invoke the `junior` skill for rollout supervision.\n');
+  writeFileSync(join(dir, juniorInstructions), 'Invoke the `junior` skill to coordinate related workstreams.\n');
   writeFileSync(join(dir, juniorSkill), [
     juniorFrontmatter,
     '## Host mechanics',
@@ -163,7 +163,7 @@ test('Junior contract accepts the repository and does not require the responsibi
   assert.deepEqual(checkJuniorContract(dir), []);
 });
 
-test('Junior contract requires both files and always-on routing for rollouts', (t) => {
+test('Junior contract requires both files and always-on coordination routing', (t) => {
   const dir = juniorFixture(t);
   for (const name of [juniorInstructions, juniorSkill, juniorAgent]) {
     const file = join(dir, name);
@@ -174,15 +174,17 @@ test('Junior contract requires both files and always-on routing for rollouts', (
   }
   writeFileSync(join(dir, juniorInstructions), 'Invoke the `steward` skill instead of `junior`.\n');
   assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: missing mode routing reference junior`]);
-  writeFileSync(join(dir, juniorInstructions), 'When the user invokes `/junior`, invoke the `junior` skill.\n\nUse Steward for a rollout.\n');
-  assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: Junior routing must cover rollout supervision`]);
+  writeFileSync(join(dir, juniorInstructions), 'When the user invokes `/junior`, invoke the `junior` skill.\n\nElsewhere, coordinate workstreams.\n');
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: Junior routing must cover workstream or Steward coordination`]);
+  writeFileSync(join(dir, juniorInstructions), 'When asked to coordinate Steward sessions, invoke the `junior` skill.\n');
+  assert.deepEqual(checkJuniorContract(dir), []);
 });
 
 test('Junior contract rejects different routing descriptions for the skill and agent', (t) => {
   const dir = juniorFixture(t);
   const file = join(dir, juniorAgent);
   const body = readFileSync(file, 'utf8');
-  writeFileSync(file, body.replace('Supervise a rollout when asked.', 'Coordinate Steward sessions.'));
+  writeFileSync(file, body.replace('Coordinate related workstreams.', 'Coordinate Steward sessions.'));
   assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: description must match ${juniorSkill}`]);
 });
 
