@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'docs/guide/**'
+      - 'scripts/build-site.mjs'
       - 'scripts/site.test.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -35,12 +37,14 @@ jobs:
           node-version: '24'
       - name: Validate project page
         run: node --test scripts/site.test.mjs
+      - name: Build static site
+        run: node scripts/build-site.mjs --out _site
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v4

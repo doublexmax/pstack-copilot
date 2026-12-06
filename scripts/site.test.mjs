@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import test from 'node:test';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { after, before, describe } from 'node:test';
+import { buildSite } from './build-site.mjs';
 
 const site = new URL('../site/', import.meta.url);
+const rootDir = join(import.meta.dirname, '..');
 const html = readFileSync(new URL('index.html', site), 'utf8');
 const canonical = 'https://doublexmax.github.io/pstack-copilot/';
+const deploymentPath = new URL(canonical).pathname;
+const entities = { '&amp;': '&', '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>' };
+const decodeHtml = (text) => text.replace(/&(?:amp|quot|#39|lt|gt);/g, (entity) => entities[entity]);
+const routes = ['', 'guide/', ...[
+  '01-setup', '02-poteto-mode', '03-understand', '04-design', '05-build-and-clean', '06-verify-and-ship',
+  '07-overnight', '08-principles', '09-make-it-yours', '10-recipes-and-pitfalls', '11-steward', '12-junior',
+].map((chapter) => `guide/${chapter}/`)];
 
 test('project page contains indexable content and canonical metadata', () => {
   assert.match(html, /^<!doctype html>/i);
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>pstack for GitHub Copilot \| Multi-agent engineering workflows<\/title>/);
   assert.match(html, /<meta name="description" content="[^"]{50,200}">/);
+  assert.match(html, /<meta name="google-site-verification" content="[^"]+"/);
   assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`));
   assert.equal((html.match(/rel="canonical"/g) ?? []).length, 1);
   assert.equal((html.match(/<h1>/g) ?? []).length, 1);
@@ -37,7 +49,7 @@ test('feature example scopes work before handing the conversation to Steward', (
   assert.match(workflows, /checks the combined result against your goal/);
 });
 
-test('page links resolve to local assets, sections, or existing repository paths', () => {
+test('project page links to existing repository paths and README sections', () => {
   const repository = 'https://github.com/doublexmax/pstack-copilot';
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
     if (href.startsWith('#')) {
@@ -51,18 +63,162 @@ test('page links resolve to local assets, sections, or existing repository paths
         assert.ok(headings.some(([, heading]) => heading.toLowerCase().replaceAll(' ', '-') === anchor),
           `Missing README section: ${anchor}`);
       }
-    } else if (!href.startsWith('https://')) {
-      assert.ok(existsSync(new URL(href, site)), `Missing asset: ${href}`);
     }
   }
   assert.ok(html.includes(`href="${repository}"`));
   assert.match(html, /href="style\.css"/);
 });
 
-test('sitemap lists only the canonical public page', () => {
-  const sitemap = readFileSync(new URL('sitemap.xml', site), 'utf8');
-  assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
-  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), [canonical]);
+test('the homepage sends readers to the published guide', () => {
+  const nav = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
+  const install = html.match(/<section aria-labelledby="install">([\s\S]*?)<\/section>/)[1];
+  const guide = html.match(/<section aria-labelledby="guide">([\s\S]*?)<\/section>/)[1];
+  assert.match(nav, /href="guide\/">Read the guide</);
+  assert.match(install, /href="guide\/01-setup\/">setup guide</);
+  for (const route of ['guide/', 'guide/01-setup/', 'guide/02-poteto-mode/', 'guide/11-steward/', 'guide/12-junior/']) {
+    assert.ok(guide.includes(`href="${route}"`), `Missing homepage guide link: ${route}`);
+  }
+});
+
+describe('built GitHub Pages artifact', () => {
+  let outDir;
+  let pages;
+
+  before(() => {
+    outDir = mkdtempSync(join(tmpdir(), 'pstack-site-'));
+    buildSite({ rootDir, outDir });
+    pages = new Map(routes.map((route) => [route, readFileSync(join(outDir, route, 'index.html'), 'utf8')]));
+  });
+
+  after(() => {
+    if (outDir) rmSync(outDir, { recursive: true, force: true });
+  });
+
+  test('all 14 pages are indexable and have unique titles and self-referencing canonical URLs', () => {
+    assert.equal(pages.get(''), html);
+    const titles = new Set();
+    for (const [route, page] of pages) {
+      assert.match(page, /^<!doctype html>/i, route);
+      assert.match(page, /<html lang="en">/, route);
+      const title = page.match(/<title>([^<]+)<\/title>/)?.[1];
+      assert.ok(title && !titles.has(title), `Missing or duplicate title: /${route}`);
+      titles.add(title);
+      const description = page.match(/<meta name="description" content="([^"]+)">/)?.[1];
+      assert.ok(description, `Missing description: /${route}`);
+      if (route) assert.match(decodeHtml(description), /^.{50,160}$/u, `Guide description length: /${route}`);
+      assert.deepEqual([...page.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map(([, url]) => url),
+        [new URL(route, canonical).href], route);
+      assert.doesNotMatch(page, /noindex|<script\b/i, route);
+      assert.equal((page.match(/<h1\b/g) ?? []).length, 1, route);
+    }
+  });
+
+  test('every relative link and image resolves inside the project Pages mount', () => {
+    for (const [route, page] of pages) {
+      for (const [, value] of page.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+        const href = decodeHtml(value);
+        if (href.startsWith('https://')) continue;
+        const context = `/${route}: ${href}`;
+        const url = new URL(href, new URL(route, canonical));
+        assert.ok(url.href.startsWith(canonical), `Target escapes the project site: ${context}`);
+        const path = decodeURIComponent(url.pathname.slice(deploymentPath.length));
+        assert.doesNotMatch(path, /\.md(?:\/|$)/i, `Unrewritten Markdown link: ${context}`);
+        const target = join(outDir, path);
+        assert.ok(existsSync(target), `Missing file or directory: ${context}`);
+        const file = statSync(target).isDirectory() ? join(target, 'index.html') : target;
+        assert.ok(existsSync(file), `Missing directory index: ${context}`);
+        if (url.hash) {
+          const id = decodeURIComponent(url.hash.slice(1));
+          const ids = [...readFileSync(file, 'utf8').matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
+          assert.ok(ids.includes(id), `Missing fragment target: ${context}`);
+        }
+      }
+    }
+  });
+
+  test('guide pages have section navigation, styles, and links to source', () => {
+    const overview = pages.get('guide/');
+    const setup = pages.get('guide/01-setup/');
+    const junior = pages.get('guide/12-junior/');
+    assert.match(overview, /href="\.\.\/style\.css"/);
+    assert.match(overview, /href="\.\.\/">Home<\/a>/);
+    assert.match(overview, /href="\.\/">Guide<\/a>/);
+    assert.match(overview, /<article>[\s\S]+<h1 id="the-pstack-guide">/);
+    assert.match(overview, /rel="next" href="\.\/01-setup\/"/);
+    assert.doesNotMatch(overview, /rel="prev"/);
+    assert.match(setup, /href="\.\.\/\.\.\/style\.css"/);
+    assert.match(setup, /href="\.\.\/\.\.\/">Home<\/a>/);
+    assert.match(setup, /href="\.\.\/">Guide<\/a>/);
+    assert.match(setup, /href="\.\.\/06-verify-and-ship\/#create-a-project-verification-skill"/);
+    assert.match(setup, /rel="prev" href="\.\.\/"[\s\S]+rel="next" href="\.\.\/02-poteto-mode\/"/);
+    assert.match(junior, /rel="prev" href="\.\.\/11-steward\/"/);
+    assert.doesNotMatch(junior, /rel="next"/);
+    assert.match(junior, /href="https:\/\/github\.com\/doublexmax\/pstack-copilot\/blob\/main\/docs\/guide\/12-junior\.md"/);
+  });
+
+  test('sitemap lists all 14 canonical pages in reading order', () => {
+    const sitemap = readFileSync(join(outDir, 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
+    assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url),
+      routes.map((route) => new URL(route, canonical).href));
+  });
+});
+
+test('build discovers new chapters, renders Markdown safely, and cleans stale output on rerun', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'pstack-site-fixture-'));
+  try {
+    const rootDir = join(temp, 'source');
+    const outDir = join(temp, 'output');
+    const guide = join(rootDir, 'docs', 'guide');
+    mkdirSync(join(guide, 'images'), { recursive: true });
+    cpSync(site, join(rootDir, 'site'), { recursive: true });
+    cpSync(join(import.meta.dirname, '../docs/guide/images/router.jpg'), join(guide, 'images', 'example.jpg'));
+    writeFileSync(join(guide, 'README.md'), '# Guide\n\n[Sample chapter](./13-sample.md#repeat-1)\n\n![Sample](./images/example.jpg)\n');
+    writeFileSync(join(guide, '13-sample.md'), [
+      '# Sample & `<code>`', '',
+      'Use **bold**, *emphasis*, and [`/code`](https://example.com/?one=1&two=2) with a <tag> & a "quote" to check formatting.',
+      '', '## Repeat!', '### Repeat?', '#### Repeat-1', '',
+      '> A quote with `code`.', '',
+      '4. Ordered item', '5. Second item', '',
+      '- Unordered item', '  continued here', '',
+      '| Label | Value |', '| --- | --- |', '| A | `code` |', '',
+      '```html', '<tag aria-label="Example">&</tag>', '```', '',
+      '[Index](./README.md#guide) [This chapter](./13-sample.md#repeat) [Local](#repeat)',
+      '[Folder](../../skills/poteto-mode/playbooks/) [File](../../README.md#install)',
+      '![A "quote" & <angle>](./images/example.jpg)', '',
+    ].join('\n'));
+    buildSite({ rootDir, outDir });
+    const overview = readFileSync(join(outDir, 'guide', 'index.html'), 'utf8');
+    const file = join(outDir, 'guide', '13-sample', 'index.html');
+    const page = readFileSync(file, 'utf8');
+    assert.match(overview, /href="\.\/13-sample\/#repeat-1"/);
+    assert.match(overview, /rel="next" href="\.\/13-sample\/"/);
+    assert.match(overview, /src="\.\/images\/example\.jpg"/);
+    assert.deepEqual(readFileSync(join(outDir, 'guide', 'images', 'example.jpg')),
+      readFileSync(join(guide, 'images', 'example.jpg')));
+    assert.match(page, /<title>Sample &amp; &lt;code&gt; \| pstack for GitHub Copilot<\/title>/);
+    assert.match(page, /content="Use bold, emphasis, and \/code with a &lt;tag&gt; &amp; a &quot;quote&quot; to check formatting\."/);
+    assert.match(page, /<strong>bold<\/strong>, <em>emphasis<\/em>, and <a href="https:\/\/example\.com\/\?one=1&amp;two=2"><code>\/code<\/code><\/a>/);
+    assert.match(page, /<h2 id="repeat">Repeat!<\/h2>\n<h3 id="repeat-1">Repeat\?<\/h3>\n<h4 id="repeat-1-1">Repeat-1<\/h4>/);
+    assert.match(page, /<blockquote>\n<p>A quote with <code>code<\/code>\.<\/p>\n<\/blockquote>/);
+    assert.match(page, /<ol start="4">\n<li>Ordered item<\/li>\n<li>Second item<\/li>\n<\/ol>/);
+    assert.match(page, /<ul>\n<li>Unordered item continued here<\/li>\n<\/ul>/);
+    assert.match(page, /<table>\n<thead><tr><th>Label<\/th><th>Value<\/th><\/tr><\/thead>\n<tbody><tr><td>A<\/td><td><code>code<\/code><\/td><\/tr><\/tbody>\n<\/table>/);
+    assert.match(page, /<pre><code class="language-html">&lt;tag aria-label=&quot;Example&quot;&gt;&amp;&lt;\/tag&gt;\n<\/code><\/pre>/);
+    assert.match(page, /href="\.\.\/#guide"[\s\S]+href="\.\.\/13-sample\/#repeat"[\s\S]+href="#repeat"/);
+    assert.match(page, /href="https:\/\/github\.com\/doublexmax\/pstack-copilot\/tree\/main\/skills\/poteto-mode\/playbooks\/"/);
+    assert.match(page, /href="https:\/\/github\.com\/doublexmax\/pstack-copilot\/blob\/main\/README\.md#install"/);
+    assert.match(page, /<img src="\.\.\/images\/example\.jpg" alt="A &quot;quote&quot; &amp; &lt;angle&gt;">/);
+    assert.ok(readFileSync(join(outDir, 'sitemap.xml'), 'utf8').includes(`<loc>${canonical}guide/13-sample/</loc>`));
+
+    const stale = join(outDir, 'stale.html');
+    writeFileSync(stale, 'Stale build output');
+    buildSite({ rootDir, outDir });
+    assert.ok(!existsSync(stale));
+    assert.equal(readFileSync(file, 'utf8'), page);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });
 
 test('README links to the public project overview', () => {
