@@ -61,6 +61,36 @@ code {
   font-family: ui-monospace, monospace;
 }
 
+.table-scroll {
+  overflow-x: auto;
+}
+
+article table {
+  border-collapse: collapse;
+}
+
+article th, article td {
+  border: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+  padding: 0.4rem 0.75rem;
+  text-align: start;
+}
+
+article img {
+  max-width: 100%;
+  height: auto;
+}
+
+article blockquote {
+  border-inline-start: 0.25rem solid color-mix(in srgb, CanvasText 30%, transparent);
+  margin-inline: 0;
+  padding-inline-start: 1rem;
+}
+
+.guide-footer {
+  border-top: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+  padding-top: 1rem;
+}
+
 @media (prefers-color-scheme: dark) {
   a {
     color: #80baff;
