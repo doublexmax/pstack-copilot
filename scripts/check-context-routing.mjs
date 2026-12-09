@@ -270,11 +270,16 @@ export function checkJuniorContract(root) {
   }
 
   const routing = instructions.split(/\r?\n[ \t]*\r?\n/)
-    .find((paragraph) => /\binvoke the\s+`junior`\s+skill\b/i.test(paragraph));
+    .find((paragraph) => prescribes(paragraph, /\binvoke the\s+`junior`\s+skill\s+with\s+the\s+`?skill`?\s+tool\b/i));
   if (!routing) {
     errors.push(`${instructionsPath}: missing mode routing reference junior`);
-  } else if (!/\b(?:workstreams?|steward\s+sessions?)\b/i.test(routing)) {
-    errors.push(`${instructionsPath}: Junior routing must cover workstream or Steward coordination`);
+  } else {
+    if (!prescribes(routing, /\bcoordinate\b[^.!?]*\b(?:workstreams?|steward\s+sessions?)\b/i)) {
+      errors.push(`${instructionsPath}: Junior routing must cover workstream or Steward coordination`);
+    }
+    if (!prescribes(routing.replace(/\bskip\s+junior\s+mode\b/gi, ''), /\b(?:(?:work(?:\s+or\s+act)?|act)\s+(?:as|like)\s+junior|junior\s+mode)\b/i)) {
+      errors.push(`${instructionsPath}: Junior routing must cover prose role adoption`);
+    }
   }
   const [skillDescription, agentDescription] = [skillPath, agentPath].map((path) =>
     readFileSync(join(root, path), 'utf8').split(/^---\r?$/m, 3)[1]
@@ -295,6 +300,34 @@ export function checkJuniorContract(root) {
     errors.push(`${skillPath}: Workstream coordination must pass resolved direction rather than verbatim upstream text`);
   }
   if (coordination?.body.trim()) {
+    const sharedTestChildren = /\bwhen(?:ever)?\b[^.!?]*\bchildren\s+(?:coordinate or\s+)?(?:touch|use|share)\s+(?:a\s+)?shared test environments?\b[^.!?]*\b(?:even in sequence|even when [^.!?]*\bsequentially|including sequential children)\b/i;
+    if (!prescribes(coordination.body, /\b(?:write|create|require)\s+`[^`\r\n]*\bshared-context\.md`/i, sharedTestChildren)) {
+      errors.push(`${skillPath}: Workstream coordination must require shared-context.md for shared test environments even in sequence`);
+    }
+    const ruleBullets = coordination.body.match(/^[-*][ \t]+[^\r\n]*(?:\r?\n[ \t]+\S[^\r\n]*)*/gm) ?? [];
+    const sharedContextRules = [
+      ['require exclusive reservations that standing test approval cannot override', [
+        /\b(?:(?:list|record)\s+exclusive\s+(?:environment(?: or test resource)?|test resource)\s+reservations?\s+by child|reserve\s+(?:each\s+)?(?:environment(?: or test resource)?|test resource)\s+for one child at a time)\b/i,
+        /\bstanding test approval (?:does not|cannot|must not) override another child's active reservation\b/i,
+      ]],
+      ['grant children standing approval for reversible local or dev tests without repeat ask_user', [
+        /\b(?:list|record)\s+reversible\s+(?:local or dev|dev or local)\s+test actions?\s+with standing(?: upstream)? approval\b/i,
+        /\bchildren run (?:them|these) without asking again through `ask_user`/i,
+      ]],
+      ['list hard stops for staging, production, environments outside the test grant, and external publishing', [
+        /\b(?:list|record)\s+hard stops\s+for\b(?=[^.!?]*\bstaging\b)(?=[^.!?]*\bproduction\b)(?=[^.!?]*\boutside the (?:active |standing )?test grant\b)(?=[^.!?]*\bexternal publishing\b)/i,
+      ]],
+    ];
+    for (const [rule, patterns] of sharedContextRules) {
+      if (!ruleBullets.some((bullet) => patterns.every((pattern) => prescribes(bullet, pattern)))) {
+        errors.push(`${skillPath}: Workstream coordination must ${rule}`);
+      }
+    }
+    const rootBypass = /\bbypass\b[^.!?]*\bchild(?:'s|ren's)\b[^.!?]*\b(?:hold|verification failure|(?:missing|denied) authorization)\b[^.!?]*\b(?:from|in) the root\b/i;
+    if (!prescribes(coordination.body, new RegExp(`\\b(?:never|do not|must not)\\s+${rootBypass.source}`, 'i'))
+      || prescribes(coordination.body, rootBypass)) {
+      errors.push(`${skillPath}: Workstream coordination must forbid bypassing a child's hold from the root`);
+    }
     if (!prescribes(coordination.body, /\bpass the absolute path to `[^`\r\n]*\bshared-context\.md`[^.]*\bkickoff\b/i)) {
       errors.push(`${skillPath}: must pass the absolute path to shared-context.md in the kickoff`);
     }
@@ -310,6 +343,11 @@ export function checkJuniorContract(root) {
   }
   const confidence = skillSections.find(({ heading }) => heading === 'Grounded confidence');
   if (confidence?.body.trim()) {
+    if (!prescribes(confidence.body,
+      /\b(?:never|do not|must not)\s+(?:report|claim)\b[^.!?]*\b(?:branches|pull requests|PRs)\b[^.!?]*\b(?:until|without)\s+(?:a|the)\s+combined scenario check\s+(?:runs\s+)?on\b[^.!?]*\b(?:integrated revision|cross-repository revisions running together)\b/i,
+      /\b(?:verified together|combined readiness)\b/i)) {
+      errors.push(`${skillPath}: Grounded confidence must require an integrated check before claiming combined readiness`);
+    }
     if (!prescribes(confidence.body, /\brun one\b[^.]*\boutcome critic from `arena cross-judge pool`/i, /`"?poteto"?`/i)) {
       errors.push(`${skillPath}: Grounded confidence must review direct poteto work with arena cross-judge pool`);
     }

@@ -341,7 +341,6 @@ test('Junior guide explains cross-session coordination and gives commands to cop
   for (const responsibility of ['Direction and fundamentals', 'Judgment and restraint', 'Workstream coordination', 'Grounded confidence']) {
     assert.ok(lines.includes(`### ${responsibility}`), `Missing Junior responsibility: ${responsibility}`);
   }
-  assert.match(guide, /`<session_dir>\/files\/shared-context\.md`[\s\S]*?absolute path and reads the file without editing it/);
   const switching = guide.split('## Switch layers cleanly')[1];
   for (const command of ['/steward', '/poteto-mode', 'skip junior', 'skip junior mode']) {
     assert.ok(switching.includes(`\`${command}\``), `Missing Junior command: ${command}`);
@@ -370,17 +369,37 @@ test('Junior guide gives two workstream examples and explains when to use the Ap
   const switching = guide.split('## Switch layers cleanly')[1];
   assert.match(switching, /GitHub Copilot App[\s\S]*^\/junior\r?$[\s\S]*^copilot --agent junior\r?$[\s\S]*^pstack --agent junior\r?$/m);
   assert.match(switching, /`interactive` mode when waiting across turns/);
-  assert.match(switching, /`save_session_automation` can schedule checks at least 30 minutes apart\.\s+Clear[\s\S]*?`save_workflow` starts a fresh, uncoordinated\s+session on each run rather than waking Junior/);
 });
 
-test('Junior guide explains how to verify joined workstreams without duplicate review', () => {
+test('Junior guide explains shared test rules, handoffs, and mid-session switching', () => {
   const guide = readFileSync(new URL('../docs/guide/12-junior.md', import.meta.url), 'utf8');
+  const coordination = guide.split('### Workstream coordination')[1].split('### Grounded confidence')[0];
+  assert.match(coordination, /shared test environments, even in sequence[\s\S]*?`<session_dir>\/files\/shared-context\.md`[\s\S]*?without secrets[\s\S]*?absolute path and reads the file without editing it/);
+  assert.match(coordination, /^- Reserve .+for one child at a time\. Standing\s+test approval does not override another child.s active reservation/m);
+  assert.match(coordination, /^- List reversible local or dev test actions with standing upstream approval\.\s+Children run these without asking again through `ask_user`/m);
+  assert.match(coordination, /^- List hard stops for staging, production, environments outside the active test\s+grant, and external publishing/m);
+  assert.match(coordination, /verification failure, unverified payload, or missing authorization\s+binds Junior too/);
+  assert.match(coordination, /never bypasses a child.s hold by running the blocked\s+edit, deployment, or live mutation from the root/);
+
   const confidence = guide.split('### Grounded confidence')[1].split('## Examples')[0];
-  assert.match(confidence, /final handoffs and confirms the children are idle before\s+integrating work[\s\S]*?business scenarios end to end/);
+  assert.match(confidence, /waits for each child's final `send_session_message` handoff\. The one-time\s+idle notice only wakes Junior/);
+  assert.match(confidence, /checks status once\s+to confirm the child is `idle` before integrating or archiving\. It does not poll\s+`get_session` or `get_sessions_status`/);
+  assert.match(confidence, /resumes a child, it requires a\s+fresh handoff and confirms `idle` again/);
+  assert.match(confidence, /isolated branch and PR checks separately[\s\S]*?verified together until a combined\s+scenario check runs end to end on one integrated revision or on the accepted\s+cross-repository revisions running together/);
+  assert.match(confidence, /names any unexercised path/);
   assert.match(confidence, /multiple children[\s\S]*?one combined alignment critic from\s+`arena cross-judge pool`[\s\S]*?may skip a duplicate critic on a\s+clean first pass[\s\S]*?after substantive rework/);
   assert.match(confidence, /a single Steward, Junior leaves the rework critic to Steward/);
   assert.match(confidence, /direct `poteto` work[\s\S]*?one outcome critic from `arena cross-judge pool`/);
-  assert.match(confidence, /archives children only after verifying the integrated changes/);
+  assert.match(confidence, /accepted work is integrated or its PR has merged[\s\S]*?verification evidence\. If no open PR or pending work remains, Junior promptly\s+retires the child with `archive_session`/);
+
+  const switching = guide.split('## Switch layers cleanly')[1];
+  for (const trigger of ['act like junior', 'work like junior', 'work as junior', 'junior mode']) {
+    assert.ok(switching.includes(`\`${trigger}\``), `Missing Junior prose trigger ${trigger}`);
+  }
+  assert.match(switching, /root invokes `junior` with the `skill`\s+tool[\s\S]*?`<session_dir>\/files\/overview\.md` and routes\s+remaining execution to children/);
+  assert.match(switching, /leaves long CI\s+and PR waits with the owning child/);
+  assert.match(switching, /`save_session_automation` check at intervals of at least\s+30 minutes\. The check reports only a final outcome or blocker/);
+  assert.match(switching, /does not\s+poll in a root shell or relay routine status updates\. Clear those checks once\s+settled\. `save_workflow` starts a fresh, uncoordinated session on each run rather\s+than waking Junior/);
 });
 
 test('README custom additions include Double, Steward, and Junior', () => {
