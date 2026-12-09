@@ -48,23 +48,44 @@ Junior checks the code or environment before assigning work:
 
 ### Workstream coordination
 
-Junior gives each child an outcome and boundaries. It records agreed
-scenarios, pillars, interfaces, and resources in
-`<session_dir>/files/shared-context.md` when work spans multiple children or
-sessions share a contract. It keeps secrets out. Each local child gets the
-absolute path and reads the file without editing it. A child that cannot
-read local paths gets the agreement in its kickoff or a session message.
+Junior gives each child an outcome and boundaries. When two or more children
+coordinate or touch shared test environments, even in sequence, Junior writes
+`<session_dir>/files/shared-context.md`. It records the agreed scenarios, pillars,
+and interfaces without secrets. It records three rules separately:
+
+- Reserve each environment or test resource for one child at a time. Standing
+  test approval does not override another child's active reservation.
+- List reversible local or dev test actions with standing upstream approval.
+  Children run these without asking again through `ask_user`.
+- List hard stops for staging, production, environments outside the active test
+  grant, and external publishing.
+
+Each local child gets the absolute path and reads the file without editing it.
+A child without access gets the agreement in its kickoff or a session message.
 As a child, Junior reads the parent's file before planning and never edits it.
 
 Each child edits its own worktree and sends blockers and a final handoff
 through `send_session_message`. The handoff includes a commit SHA or clean
 diff and verification evidence.
 
+A child's verification failure, unverified payload, or missing authorization
+binds Junior too. Junior never bypasses a child's hold by running the blocked
+edit, deployment, or live mutation from the root. Junior can narrow the scope,
+supply verified upstream authorization, or reassign an unblocked resource.
+It brings decisions only you can make back to you.
+
 ### Grounded confidence
 
-Junior waits for final handoffs and confirms the children are idle before
-integrating work. It checks the business scenarios end to end in one runnable
-checkout or against the accepted revisions running together across repositories.
+Junior waits for each child's final `send_session_message` handoff. The one-time
+idle notice only wakes Junior when the child finishes. Junior checks status once
+to confirm the child is `idle` before integrating or archiving. It does not poll
+`get_session` or `get_sessions_status`. If Junior resumes a child, it requires a
+fresh handoff and confirms `idle` again.
+
+Junior reports isolated branch and PR checks separately. It does not report
+multiple branches or pull requests as verified together until a combined
+scenario check runs end to end on one integrated revision or on the accepted
+cross-repository revisions running together. Junior names any unexercised path.
 
 - With multiple children, Junior runs one combined alignment critic from
   `arena cross-judge pool`. Child Stewards may skip a duplicate critic on a
@@ -74,8 +95,9 @@ checkout or against the accepted revisions running together across repositories.
 - With a single Steward, Junior leaves the rework critic to Steward.
 - For direct `poteto` work, Junior runs one outcome critic from `arena cross-judge pool`.
 
-Junior archives children only after verifying the integrated changes on the
-target branch or pull request.
+Once accepted work is integrated or its PR has merged, Junior saves the
+verification evidence. If no open PR or pending work remains, Junior promptly
+retires the child with `archive_session`.
 
 ## Examples
 
@@ -115,11 +137,21 @@ In the GitHub Copilot App, select the `junior` agent or send this in a conversat
 /junior
 ```
 
+To switch mid-session, you can also say `act like junior`, `work like junior`,
+`work as junior`, or `junior mode`. The root invokes `junior` with the `skill`
+tool. It stops editing deliverables, running bulk query loops, and polling.
+It records current state in `<session_dir>/files/overview.md` and routes
+remaining execution to children. The root does not invoke `poteto-mode`,
+`steward`, or `figure-it-out` while Junior is active.
+
 Use the App for separate sessions or cross-repository checkouts. Prefer
-`interactive` mode when waiting across turns for handoffs. For long runs,
-`save_session_automation` can schedule checks at least 30 minutes apart.
-Clear those checks once settled. `save_workflow` starts a fresh, uncoordinated
-session on each run rather than waking Junior.
+`interactive` mode when waiting across turns for handoffs. Junior leaves long CI
+and PR waits with the owning child. If a separate authorized check is needed,
+Junior schedules a `save_session_automation` check at intervals of at least
+30 minutes. The check reports only a final outcome or blocker. Junior does not
+poll in a root shell or relay routine status updates. Clear those checks once
+settled. `save_workflow` starts a fresh, uncoordinated session on each run rather
+than waking Junior.
 
 For work in one checkout, start Junior from the terminal:
 
