@@ -1,6 +1,6 @@
 # The pstack guide
 
-Describe the result you want and how you'll know it's done. `/poteto-mode` is pstack's core for bounded engineering work. It picks a playbook and verifies the result. `/steward` works above it when you want one agent to own the outcome across tasks or deliverables.
+Use `/poteto-mode` for a bounded task, `/steward` for one outcome, and `/junior` for production work that spans related workstreams.
 
 Here's what you'll learn:
 
@@ -35,6 +35,17 @@ You don't need to name a playbook or list skills. "repro first" and a checkable 
 
 Switch back to direct engineering with `/poteto-mode`, or stand Steward down for the session with `skip steward`. Read [Work above `/poteto-mode` with `/steward`](./11-steward.md) for how Steward works under the hood and five prompts you can copy.
 
-When a question or outcome spans related workstreams, see [Coordinate related workstreams with `/junior`](./12-junior.md).
+## Coordinate production workstreams with `/junior`
 
-Next: [Set up pstack](./01-setup.md).
+Use [`/junior`](../../skills/junior/SKILL.md) when production changes span related
+workstreams. Give Junior the business scenarios they must meet and the
+architectural pillars they must preserve. Junior checks current behavior before
+assigning work and uses separate Steward sessions only when the tracks need
+separate owners. It records shared interfaces and test reservations, then checks
+that the accepted revisions work together. If one session can own the outcome,
+use `/steward`.
+
+Read the [Junior guide](./12-junior.md) for example prompts and when to use the
+GitHub Copilot App.
+
+Next, [set up pstack](./01-setup.md).

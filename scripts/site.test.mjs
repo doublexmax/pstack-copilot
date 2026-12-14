@@ -33,16 +33,21 @@ test('project page contains indexable content and canonical metadata', () => {
   assert.match(html, /\/setup-pstack/);
 });
 
-test('feature example scopes work before handing the conversation to Steward', () => {
+test('homepage examples lead with Junior and keep the two-step Steward handoff', () => {
   const examples = html.match(/<section aria-labelledby="examples">([\s\S]*?)<\/section>/)[1];
   const prompts = [...examples.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)]
     .map(([, prompt]) => prompt);
-  assert.equal(prompts.length, 2);
-  assert.match(prompts[0], /scope/);
-  assert.match(prompts[0], /Don't implement anything yet/);
-  assert.match(prompts[1], /^\/steward use our discussion as the brief/);
-  assert.match(prompts[1], /verify that a saved filter survives a reload/);
-  assert.match(prompts[1], /Leave the changes for review/);
+  assert.equal(prompts.length, 3);
+  const [coordination, scope, handoff] = prompts;
+  assert.match(coordination, /^\/junior Coordinate/);
+  assert.match(coordination, /evaluator/);
+  assert.match(coordination, /dry-run ticket publisher/);
+  assert.match(coordination, /verify both tracks together/i);
+  assert.match(scope, /scope/);
+  assert.match(scope, /Don't implement anything yet/);
+  assert.match(handoff, /^\/steward use our discussion as the brief/);
+  assert.match(handoff, /verify that a saved filter survives a reload/);
+  assert.match(handoff, /Leave the changes for review/);
   const workflows = html.match(/<section aria-labelledby="workflows">([\s\S]*?)<\/section>/)[1];
   assert.match(workflows, /poteto-worker/);
   assert.match(workflows, /poteto-mode/);
@@ -227,21 +232,27 @@ test('README links to the public project overview', () => {
   assert.ok(readme.includes(`](${canonical})`));
 });
 
-test('README introduces Steward and Junior and links their guides before direct usage', () => {
+test('README introduces Junior before Steward and direct usage and links both guides at the top', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const steward = readme.search(/^## steward supervisor\r?$/m);
   const junior = readme.search(/^## junior coordinator\r?$/m);
   const usage = readme.search(/^## usage\r?$/m);
-  assert.ok(steward >= 0, 'Missing Steward supervisor section');
-  assert.ok(junior > steward && usage > junior, 'Junior must follow Steward and precede usage');
-  assert.match(readme.slice(steward, junior), /\]\(\.\/docs\/guide\/11-steward\.md\)/);
-  const coordination = readme.slice(junior, usage);
+  assert.ok(junior >= 0, 'Missing Junior coordinator section');
+  assert.ok(steward > junior && usage > steward, 'Expected Junior, Steward, then direct usage');
+  assert.match(readme.slice(steward, usage), /\]\(\.\/docs\/guide\/11-steward\.md\)/);
+  const coordination = readme.slice(junior, steward);
+  assert.deepEqual(coordination.match(/^### .+/gm), [
+    '### run junior', '### how junior coordinates production workstreams', '### junior examples',
+  ]);
   assert.match(coordination, /\]\(\.\/docs\/guide\/12-junior\.md\)/);
   assert.match(coordination, /GitHub Copilot App[\s\S]*`copilot --agent junior`/);
   assert.match(coordination, /one bounded fix[\s\S]*?`poteto-mode`/);
-  assert.match(coordination, /`shared-context\.md`[\s\S]*?branches or revisions work together/);
+  assert.match(coordination, /`shared-context\.md`[\s\S]*?run the accepted revisions together/);
   assert.match(coordination, /^\/junior Check .+[\s\S]*^\/junior Coordinate .+ across .+ repositories\./m);
-  assert.match(readme, /\[Steward guide\]\(\.\/docs\/guide\/11-steward\.md\)\r?\n\| \[Junior guide\]\(\.\/docs\/guide\/12-junior\.md\)/);
+  const topLinks = readme.match(/^\[Project overview and quick start\][^\r\n]*(?:\r?\n\| [^\r\n]*)*/m)?.[0] ?? '';
+  assert.deepEqual([...topLinks.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href), [
+    canonical, './docs/guide/README.md', './docs/guide/12-junior.md', './docs/guide/11-steward.md',
+  ]);
   const examples = readme.match(/<summary>all the examples<\/summary>([\s\S]*?)<\/details>/)?.[1];
   assert.match(examples ?? '', /^junior:\s+\/junior /m);
 });
@@ -404,14 +415,15 @@ test('each section labels itself with its own heading', () => {
   }
 });
 
-test('navigation and introduction link to supervision and alignment before installation', () => {
+test('navigation and introduction link to coordination, alignment, and supervision before installation', () => {
   const nav = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
   const intro = html.match(/<p class="intro">([\s\S]*?)<\/p>/)[1];
-  for (const id of ['double', 'steward']) {
-    assert.ok(nav.includes(`href="#${id}"`));
-    assert.ok(intro.includes(`href="#${id}"`));
-    assert.ok(html.indexOf(`id="${id}"`) < html.indexOf('id="install"'));
-  }
+  const anchors = (body) => [...body.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
+  const capabilities = ['junior', 'steward', 'double'];
+  assert.deepEqual(anchors(nav), ['workflows', ...capabilities, 'install']);
+  assert.deepEqual(anchors(intro), capabilities);
+  const sections = [...html.matchAll(/<section aria-labelledby="([^"]+)">/g)].map(([, id]) => id);
+  assert.deepEqual(sections.slice(0, 5), ['workflows', ...capabilities, 'install']);
   const description = html.match(/<meta name="description" content="([^"]+)">/)[1];
   assert.doesNotMatch(`${description} ${nav} ${intro}`.replace(/<[^>]*>/g, ''), /\b(?:double|steward|junior)\b/i);
   const workflows = html.match(/<section aria-labelledby="workflows">([\s\S]*?)<\/section>/)[1];
@@ -422,7 +434,7 @@ test('capability sections send readers to detailed README instructions', () => {
   for (const [section, anchor] of [
     ['double', 'double-supervisor'],
     ['steward', 'steward-supervisor'],
-    ['steward', 'junior-coordinator'],
+    ['junior', 'junior-coordinator'],
     ['examples', 'attach-double'],
   ]) {
     const body = html.match(new RegExp(`<section aria-labelledby="${section}">([\\s\\S]*?)</section>`))?.[1];
