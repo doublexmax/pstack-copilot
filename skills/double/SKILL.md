@@ -5,7 +5,7 @@ description: 'Supervise a coding session with Double, an independent verifier th
 
 # Double
 
-Double separates factual verification from implementation. A zero-token local script at `scripts/double_watch.py` scans `~/.copilot/session-state/<session_id>/events.jsonl` and wakes the Double verifier agent only on load-bearing triggers `T1_HUMAN_GATE`, `T2_MIDRUN_CLAIM`, and `T3_CHECKPOINT_DRIFT`.
+`scripts/double_watch.py` scans `<COPILOT_HOME>/session-state/<worker_session_id>/events.jsonl` for `T1_HUMAN_GATE`, `T2_MIDRUN_CLAIM`, and `T3_CHECKPOINT_DRIFT`. Use the active Copilot home, not a different profile.
 
 `<skill_dir>` below is this skill's base directory, `skills/double` in the pstack clone.
 
@@ -19,19 +19,10 @@ Choose the path that matches your invocation:
 
 ## Attach a Double child session
 
-`<double_artifacts_dir>` below is the `artifacts_dir` at `~/.copilot/session-state/<double_session_id>/files` of the session running `double_watch.py`, never the supervised worker's `<worker_session_dir>/files`.
-
-**Sidebar nesting.** `create_session` always nests the new child under whichever session calls `create_session`.
-- If the user invokes `/double` **inside the worker session itself**, call `create_session` directly so `Double: <worker_name>` nests right under the worker session.
-- If the user asks from **Quick Chat or General Chat** to attach Double to `<worker_session_id>`, do **not** call `create_session` from General Chat. That would nest `Double` under General Chat and tag its kickoff `Received message General Chat`. Instead, either tell the user to run `/double` inside `<worker_name>`, or send a message to `<worker_session_id>` instructing it to invoke `/double` to spawn its own nested child.
-
-When spawning `Double: <worker_name>` from inside the worker session:
-
-1. **Resolve the current worker session.**
-   Call `list_sessions_and_chats` to get the current session's `id` as `<worker_session_id>` and `name` as `<worker_name>`.
+1. **Identify the worker.** Call `double_session` with `{"action":"status"}` inside the worker. Use its `sessionId`. Peer lists omit the caller. For another worker, have that worker attach its own verifier. If `child` is present, inspect that child instead of starting another. A pending pair still needs the child to verify.
 
 2. **Resolve the verifier model and kickoff context through `context-routing`.**
-   Read the first `session.start` line of `~/.copilot/session-state/<worker_session_id>/events.jsonl` to check `selectedModel`. Invoke [context-routing](../context-routing/SKILL.md) and run `show --role "double verifier"` to inspect the configured pool.
+   Read `selectedModel` from the worker's first `session.start` event. Invoke [context-routing](../context-routing/SKILL.md) and run `show --role "double verifier"` to inspect the configured pool.
 
    Prefer the first entry whose vendor family differs from the worker's. If none differs, select member `0`. Use only the configured pool. `<member_index>` is zero-based.
 
@@ -43,41 +34,33 @@ When spawning `Double: <worker_name>` from inside the worker session:
      --role "double verifier" --member <member_index> `
      --workload bounded --why "Supervise worker session claims and verification artifacts." `
      --input "<worker_events_jsonl>" `
-     --host-context supported --host-source "Current create_session kickoff.context_tier schema" `
+     --host-context supported --host-source "Current create_session contextTier schema" `
      --support supported --source "Current exact-model create_session schema"
    ```
 
-   Copy `toolArguments.kickoff` with its `model`, `reasoning_effort`, and `context_tier` fields. Omit `model` and `reasoning_effort` when an alias is configured. Prepend the returned `declaration` line, `PSTACK_CONTEXT_V1 ...`, as line 1 of `kickoff.prompt`.
+   Use those support flags only with current evidence for the chosen model. Stop if the resolver blocks the launch.
 
-3. **Spawn the nested Double child session with a silent `--wait` loop and no timer schedule.**
-   Call `create_session` in `"mode": "interactive"` with `coordinate_with_creator: false` and **no `schedule`**. This prevents 2-minute completion chimes or autopilot continuation retry turns when Double ends its turn on `PARENT_INACTIVE`.
+3. **Start the verifier.** Call `create_session` with the resolver's flat `toolArguments`. Omit fields the resolver omits. Put the exact declaration first in `prompt`. Do not schedule a timer.
    ```json
    {
-     "session_kind": "chat",
      "name": "Double: <worker_name>",
-     "coordinate_with_creator": false,
-     "kickoff": {
-       "agent": "double",
-       "model": "<selected_model>",
-       "reasoning_effort": "<selected_effort>",
-       "context_tier": "<resolved_context_tier>",
-       "mode": "interactive",
-       "prompt": "PSTACK_CONTEXT_V1 {...}\nSupervise worker session <worker_session_id> named <worker_name>. Invoke the double skill and enter the silent --wait verification loop. Keep double-cursor.json, double-lifecycle.json, double-wake-bundle.json, double-audit.tsv, and double-audit.md in your own session artifacts_dir at <double_session_dir>/files."
-     }
+     "model": "<selected_model>",
+     "reasoningEffort": "<selected_effort>",
+     "contextTier": "<resolved_context_tier>",
+     "prompt": "PSTACK_CONTEXT_V1 {...}\nYou are the Double verifier child for worker <worker_session_id>. Invoke the double skill in verify mode. Confirm the pair with double_session before the silent --wait loop. Never spawn another verifier or edit application code."
    }
    ```
 
-4. **Write the supervisor marker and confirm to the user in one sentence.**
-   Write `~/.copilot/session-state/<worker_session_id>/double-supervised` containing the new `<double_session_id>` so `~/.copilot/extensions/double/extension.mjs` activates only for supervised sessions. Link the new child session and state which worker session and model it is supervising. The worker never sends wake requests or claim summaries to Double. The runtime extension dispatches activation without adding worker conversation context.
+4. **Bind the child immediately.** Call `double_session` with `{"action":"bind","peerId":"<double_session_id>"}`. The extension checks `parentSessionId` before it writes `double-supervised`. Do not write markers by hand. Check `status` for the same child and `paired`. A pending pair, a ready extension, or an accepted message does not prove supervision. Confirm `monitoring: true` or a new audit entry in the child's `files` directory before reporting active supervision. Report failures instead of starting duplicate sessions.
 
 ## How Double stays alive when the worker is active and idle when the worker is idle
 
-A runtime Copilot extension at `~/.copilot/extensions/double/extension.mjs` owns activation. `scripts/install-always-on.mjs` installs it and binds it to the installing clone. It reads `~/.copilot/data.db` through read-only Node SQLite queries. A worker marker enables child lookup. Inside Double, the extension resolves the worker through `chat_parent_links` without needing a marker in Double's directory.
+The extension checks live peers and matching worker and verifier markers. The worker never sends wake requests or claim summaries. The verifier keeps its own audit files.
 
 The extension and Python monitor share `<double_artifacts_dir>/double-lifecycle.json`. Atomic writes keep the JSON complete. A SQLite transaction in `double-lifecycle.lock` serializes transitions for the worker and Double pair and releases ownership on process exit. The record contains `phase`, `queued`, `monitors`, `monitor_pid`, `worker_active`, `wake_count`, `wake_accepted`, and `last_event_size`. The only phases are `idle`, `wake_pending`, and `watching`. Do not edit this runtime-owned file.
 
 - Worker hooks never return `additionalContext` or inject `<double_supervisor_hook>` into the worker's conversation. They deny legacy model calls that try to wake the attached Double. Messages to unrelated sessions remain allowed.
-- An idle pair needs attention when the worker is active, events have grown since the last idle checkpoint, or the cursor contains unaudited wakes. The extension records `wake_pending` with `queued = 1` and `wake_accepted = false` before dispatch. It uses `session.send` inside Double or runtime `rpc.tools.execute` with `send_session_message` from the worker runtime. Once the transport accepts the wake, `wake_accepted = true` coalesces startup delays beyond 15 seconds. An accepted wake that never starts a turn expires after 5 minutes, or 300 seconds, so the next hook can retry.
+- An idle pair needs attention when the worker is active, events have grown since the last idle checkpoint, or the cursor contains unaudited wakes. The extension records `wake_pending` before dispatch. It uses `session.send` inside Double or `rpc.management.message` from the worker. An accepted wake that never starts a turn expires after 5 minutes.
 - `watching` coalesces worker activity while Double runs or its monitor PID is alive. Repeated activity does not queue another wake. If neither Double nor its monitor is running, the extension returns to `idle` and checks for work in the same call. An unaccepted or interrupted pending wake returns to `idle` after 15 seconds. A failed dispatch returns directly to `idle` so the next hook can retry. Leaving `wake_pending` resets `wake_accepted` to `false`.
 - Inside Double, the extension registers its listener and unref'd one-second timer idempotently when its pair resolves, even after startup. It tracks `assistant.turn_start` and `session.idle` and checks the worker even when no worker hook runs. This is a local runtime check, not an App automation or model turn. Already-running sessions keep their loaded extension in memory until reloaded or respawned after an extension update.
 - `double_watch.py --wait` claims one monitor PID and sleeps at zero LLM tokens. A second live monitor receives `DUPLICATE_MONITOR_SUPPRESSED`. When a wake fires, the monitor keeps `watching` and clears `monitor_pid` before returning control to Double's verification turn. Polling and replay do not change lifecycle state.
@@ -95,7 +78,7 @@ The extension and Python monitor share `<double_artifacts_dir>/double-lifecycle.
 
 ### Step 1. Run the synchronous monitor with `--wait`
 
-Run the blocking monitor against `<worker_session_id>`, writing state files to your own `<double_artifacts_dir>` at `<double_session_dir>\files` from `<copilot_artifacts>`. Use `mode: "sync"` and `initial_wait: 600`.
+In the child, call `double_session` with `{"action":"verify","peerId":"<worker_session_id>"}`. This selects and confirms the `double` agent. If the worker has not bound the child yet, retry briefly. Stop and report any unresolved failure. Never attach another verifier. Use the returned `outDir` as `<double_artifacts_dir>`, never the worker's directory. Run the monitor with `mode: "sync"` and `initial_wait: 600`.
 
 ```powershell
 python "<skill_dir>\scripts\double_watch.py" <worker_session_id> --wait --out-dir "<double_artifacts_dir>"
@@ -135,28 +118,13 @@ For each wake entry in `<double_artifacts_dir>\double-wake-bundle.json`:
    Append one row per audited claim. Never read or search `double_watch.py` or `pstack` source files to inspect parser internals.
    Use the wake's numeric `event_range`, such as `[394, 405]`. Record at least `claim_count` claim verdict rows overlapping each wake before acknowledgment. Use `VERIFIED`, `REFUTED`, `UNVERIFIED`, or `ESCALATE_TRADEOFF` for those rows. Use `UNVERIFIED` for unmeasured hypotheses or predictions that current artifacts neither prove nor falsify. Resume partial audits by appending only missing claims. Never duplicate recorded claim rows.
 2. When a wake proves the worker fixed an earlier `REFUTED` claim, append a `RESOLVED` row alongside that wake's claim verdicts. Use the current wake's `event_range` and `trigger`. Start `claim` with the `L<line>` IDs of the `REFUTED` rows it closes, such as `L1299 L1300 Fixed comparator check`. Each ID is the row's 1-based line number in `double-audit.tsv`. The `open_refutations` field in `double-wake-bundle.json` and the `Line` column of `double-audit.md` provide each open `REFUTED` row's ID. Put the fix proof in `evidence_pointer` and `observed_fact`. `RESOLVED` rows never acknowledge a wake. Never edit prior `REFUTED` rows.
-3. Never write `double-audit.md` or pass replacement `content` to `open_canvas`. `double_watch.py` renders the markdown when no pending wakes remain. Open or refresh the file in the Editor Canvas, where `scope: "workspace"` resolves relative to `<double_session_dir>\files\`:
-   ```json
-   {
-     "canvasId": "editor",
-     "instanceId": "double-audit",
-     "input": {
-       "scope": "workspace",
-       "path": "double-audit.md",
-       "title": "Double audit",
-       "createIfMissing": true
-     }
-   }
-   ```
+3. Never write `double-audit.md`. The monitor renders it when no pending wakes remain. Give the owner its path when asked.
 
 ### Step 4. Route the verdict
 
 - For `VERIFIED` and `UNVERIFIED` claims, stay silent. Send no notice to the worker.
 - For `ESCALATE_TRADEOFF`, if the worker is at `ask_user` and all factual premises in the question are `VERIFIED`, stay silent. Record the verified premise rows in `double-audit.tsv` for the gate's wake. `double_watch.py` renders the pending question and those premises under `## Pending question` until the `ask_user` completes or a later `user.message` arrives.
-- For any `REFUTED` claim:
-  1. Call `get_session` with `project_session_id` set to the worker's `session_id` to check whether the worker is blocked on `ask_user`.
-  2. If `awaiting_input` is present, the question rests on the refuted premise, and `allow_freeform` is `true`, call `answer_session_input` with the three-field notice below.
-  3. Otherwise, call `send_session_message` with the worker's `session_id`, `delivery_mode: "immediate"`, and the exact three-field notice below as `message`.
+- For a `REFUTED` claim, call `send_session_message` with the worker's `session_id` and the three-field notice below as `message`. Never answer a pending user question or approve a request. If delivery fails, keep the finding in the ledger and report the failure.
 
 ## The three-field supervisor notice
 

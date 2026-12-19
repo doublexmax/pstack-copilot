@@ -52,7 +52,88 @@ function findPair(column, sessionId) {
     }
 }
 
-function supervisorFor(sessionId) {
+function markerPath(id, worker) {
+    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error("Invalid session ID.");
+    const dir = join(copilotHome(), "session-state", id);
+    return worker ? join(dir, "double-supervised") : join(dir, "files", "double-worker");
+}
+
+function readMarker(path) {
+    try {
+        const id = readFileSync(path, "utf8").trim();
+        return /^[a-zA-Z0-9_-]+$/.test(id) ? id : null;
+    } catch (error) {
+        if (error.code === "ENOENT") return null;
+        throw error;
+    }
+}
+
+async function doubleSession({ action, peerId }) {
+    try {
+        const id = session.sessionId;
+        const { sessions } = await session.rpc.management.list({});
+        const owned = child => child !== id && sessions.some(peer => peer.sessionId === child && peer.parentSessionId === id);
+        const marker = markerPath(id, true);
+        const current = readMarker(marker);
+        if (action === "status") {
+            const child = owned(current) ? current : null;
+            const ready = child && readMarker(markerPath(child, false)) === id;
+            const lifecycle = ready && readJson(join(copilotHome(), "session-state", child, "files", "double-lifecycle.json"));
+            const monitoring = lifecycle?.worker_session_id === id && lifecycle.double_session_id === child
+                && lifecycle.phase === "watching" && pidAlive(lifecycle.monitor_pid);
+            return JSON.stringify({ sessionId: id, child, status: ready ? "paired" : child ? "pending" : "unpaired", monitoring,
+                agent: (await session.rpc.agent.getCurrent()).agent?.id ?? null });
+        }
+        if (action === "bind") {
+            if (!owned(peerId)) throw new Error("Double requires a live child of this worker.");
+            if (current !== peerId && owned(current)) throw new Error("This worker already has a live verifier.");
+            writeFileSync(marker, `${peerId}\n`);
+            const status = readMarker(markerPath(peerId, false)) === id ? "paired" : "pending";
+            return JSON.stringify({ sessionId: id, child: peerId, status });
+        }
+        if (action !== "verify" || peerId === id || !sessions.some(peer => peer.sessionId === peerId)
+            || readMarker(markerPath(peerId, true)) !== id) {
+            throw new Error("The worker has not bound this verifier.");
+        }
+        if ((await session.rpc.agent.getCurrent()).agent?.id !== "double") {
+            await session.rpc.agent.select({ name: "double" });
+        }
+        if ((await session.rpc.agent.getCurrent()).agent?.id !== "double") {
+            throw new Error("The CLI did not select the double agent.");
+        }
+        if (readMarker(markerPath(peerId, true)) !== id) throw new Error("Worker binding changed during selection.");
+        const outDir = join(copilotHome(), "session-state", id, "files");
+        mkdirSync(outDir, { recursive: true });
+        writeFileSync(markerPath(id, false), `${peerId}\n`);
+        ensureDoubleRuntime();
+        doubleTurnActive = true;
+        return JSON.stringify({ sessionId: id, worker: peerId, status: "paired", outDir });
+    } catch (error) {
+        return { resultType: "failure", textResultForLlm: error.message };
+    }
+}
+
+async function supervisorFor(sessionId) {
+    if (session?.rpc?.management?.list) {
+        const parent = readMarker(markerPath(sessionId, false));
+        const worker = parent || sessionId;
+        const child = readMarker(markerPath(worker, true));
+        if (!child || (parent && child !== sessionId) || readMarker(markerPath(child, false)) !== worker) return null;
+        try {
+            const { sessions } = await session.rpc.management.list({});
+            const peer = sessions.find(item => item.sessionId === (parent || child));
+            if (!peer || (!parent && peer.parentSessionId !== worker)) return null;
+            if (parent && (await session.rpc.agent.getCurrent()).agent?.id !== "double") return null;
+            return {
+                worker_session_id: worker, double_session_id: child, native: true,
+                worker_is_running: Boolean(parent) && peer.state === "busy",
+                is_running: parent ? doubleTurnActive : peer.state === "busy",
+            };
+        } catch (error) {
+            console.error("Double peer lookup failed", error.message);
+            return null;
+        }
+    }
     return (hasSupervisorMarker(sessionId) ? findPair("c.parent_session_id", sessionId) : null)
         || findPair("c.session_id", sessionId);
 }
@@ -127,7 +208,8 @@ function lifecycleLock(outDir) {
     return () => db.close();
 }
 
-async function reconcileSupervisorLifecycle(sessionId, workerActivity = false, info = supervisorFor(sessionId)) {
+async function reconcileSupervisorLifecycle(sessionId, workerActivity = false, info) {
+    if (info === undefined) info = await supervisorFor(sessionId);
     if (!info) return;
     const outDir = join(copilotHome(), "session-state", info.double_session_id, "files");
     let wakePrompt;
@@ -200,6 +282,11 @@ async function reconcileSupervisorLifecycle(sessionId, workerActivity = false, i
     try {
         if (session?.sessionId === info.double_session_id && typeof session.send === "function") {
             await session.send({ prompt: wakePrompt });
+        } else if (info.native) {
+            const result = await session.rpc.management.message({
+                targetSessionId: info.double_session_id, message: wakePrompt,
+            });
+            if (result?.accepted !== true) throw new Error("Double wake was not accepted.");
         } else if (typeof session?.rpc?.tools?.execute === "function") {
             runtimeWakeDispatches += 1;
             try {
@@ -246,11 +333,24 @@ async function reconcileSupervisorLifecycle(sessionId, workerActivity = false, i
 const onWorkerActivity = (_input, invocation) => reconcileSupervisorLifecycle(invocation.sessionId, true);
 
 session = await joinSession({
-    hooks: {
+    tools: { definitions: [{
+        name: "double_session",
+        description: "Check Double status, bind an owned verifier child, or select Double in the bound child.",
+        parameters: {
+            type: "object",
+            properties: {
+                action: { type: "string", enum: ["status", "bind", "verify"] },
+                peerId: { type: "string", description: "Child ID for bind or worker ID for verify." },
+            },
+            required: ["action"],
+        },
+        handler: doubleSession,
+    }] },
+    hooks: { handlers: {
         onSessionStart: onWorkerActivity,
         onUserPromptSubmitted: onWorkerActivity,
         onPreToolUse: async (input, invocation) => {
-            const info = supervisorFor(invocation.sessionId);
+            const info = await supervisorFor(invocation.sessionId);
             const message = input.toolArgs?.message;
             if (input.toolName === "send_session_message" && info
                 && input.toolArgs?.session_id === info.double_session_id && typeof message === "string"
@@ -271,7 +371,7 @@ session = await joinSession({
         onSessionEnd: async (_input, invocation) => {
             await reconcileSupervisorLifecycle(invocation.sessionId);
         },
-    },
+    } },
 });
 
 function ensureDoubleRuntime() {

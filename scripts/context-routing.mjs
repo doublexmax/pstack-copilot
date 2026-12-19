@@ -255,7 +255,14 @@ export function resolveRole(request, { root = ROOT, home = copilotHome() } = {})
   const result = { decision, declaration: `${DECLARATION_PREFIX}${JSON.stringify(declared)}` };
   if (decision.status === 'resolved') {
     const args = { ...(choice.model ? choice : {}), context_tier: decision.tier };
-    result.toolArguments = target === 'task' ? args : { kickoff: args };
+    if (target === 'create_session') {
+      result.toolArguments = {
+        ...(choice.model ? { model: choice.model, reasoningEffort: choice.reasoning_effort } : {}),
+        contextTier: decision.tier,
+      };
+    } else {
+      result.toolArguments = target === 'task' ? args : { kickoff: args };
+    }
   }
   return result;
 }
@@ -263,7 +270,8 @@ export function resolveRole(request, { root = ROOT, home = copilotHome() } = {})
 export function routeToolCall(event, { root = ROOT, home = copilotHome() } = {}) {
   if (!TARGETS.has(event.toolName)) return { scope: 'unmanaged', reason: 'not-a-delegate', output: {} };
   object(event.toolArgs, 'toolArgs');
-  const launch = event.toolName === 'task' ? event.toolArgs : event.toolArgs.kickoff;
+  const native = event.toolName === 'create_session';
+  const launch = native || event.toolName === 'task' ? event.toolArgs : event.toolArgs.kickoff;
   const prompt = typeof launch?.prompt === 'string' ? launch.prompt : '';
   const managed = (event.toolName === 'task' && typeof launch.name === 'string' && launch.name.startsWith('pstack-'))
     || prompt.startsWith('PSTACK_CONTEXT_');
@@ -275,8 +283,10 @@ export function routeToolCall(event, { root = ROOT, home = copilotHome() } = {})
   const context = loadContextPolicy({ root, home });
   const declared = declaration(json(first.slice(DECLARATION_PREFIX.length), 'declaration'), context.roles, event.toolName);
   if (launch.model !== undefined) modelId(launch.model, 'toolArgs.model');
-  if (launch.context_tier !== undefined && !TIERS.has(launch.context_tier)) throw new Error('invalid toolArgs.context_tier');
-  if (launch.model === undefined && launch.reasoning_effort !== undefined) throw new Error('inherited model must omit reasoning_effort');
+  const tier = native ? 'contextTier' : 'context_tier';
+  const effort = native ? 'reasoningEffort' : 'reasoning_effort';
+  if (launch[tier] !== undefined && !TIERS.has(launch[tier])) throw new Error(`invalid toolArgs.${tier}`);
+  if (launch.model === undefined && launch[effort] !== undefined) throw new Error(`inherited model must omit ${effort}`);
   const decision = decide(context, declared, launch.model ?? null, event.toolName);
   if (decision.status === 'blocked') {
     return { scope: 'managed', decision, output: {
@@ -284,8 +294,8 @@ export function routeToolCall(event, { root = ROOT, home = copilotHome() } = {})
       permissionDecisionReason: `pstack context routing: ${decision.reason}`,
     } };
   }
-  const modifiedArgs = event.toolName === 'task'
-    ? { ...event.toolArgs, context_tier: decision.tier }
+  const modifiedArgs = native || event.toolName === 'task'
+    ? { ...event.toolArgs, [tier]: decision.tier }
     : { ...event.toolArgs, kickoff: { ...launch, context_tier: decision.tier } };
   return { scope: 'managed', decision, output: { modifiedArgs } };
 }

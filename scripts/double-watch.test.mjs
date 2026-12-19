@@ -978,10 +978,11 @@ test('double bindings, skill kickoff contract, and documentation stay aligned', 
 
   const skillText = readFileSync(join(root, 'skills', 'double', 'SKILL.md'), 'utf8');
   assert.match(skillText, /--target create_session/);
-  assert.match(skillText, /"context_tier":/);
-  assert.match(skillText, /"mode":\s*"interactive"/);
-  assert.match(skillText, /PSTACK_CONTEXT_V1/);
-  assert.match(skillText, /"input":\s*\{/);
+  const launch = JSON.parse(skillText.match(/```json\s+([\s\S]*?)```/)[1]);
+  assert.deepEqual(Object.keys(launch).sort(), ['contextTier', 'model', 'name', 'prompt', 'reasoningEffort']);
+  assert.match(launch.prompt, /^PSTACK_CONTEXT_V1 .+\n/);
+  assert.match(skillText, /"action":"bind"/);
+  assert.match(skillText, /"action":"verify"/);
   assert.match(skillText, /double-supervised/);
 
   const modelsText = readFileSync(join(root, 'models.default.md'), 'utf8');
@@ -2028,7 +2029,7 @@ export const session = {
 };
 export async function emit(event) { await Promise.all([...listeners].map((listener) => listener(event))); }
 export async function joinSession(cfg) {
-  registeredHooks = cfg.hooks.handlers ?? cfg.hooks;
+  registeredHooks = cfg.hooks.handlers;
   doubleSession = cfg.tools?.definitions.find(tool => tool.name === 'double_session')?.handler;
   if (${native}) {
     let agent = null;
@@ -2169,6 +2170,37 @@ await registeredHooks.onUserPromptSubmitted({}, inv);
 console.log(JSON.stringify({ state, latest: readState() }));`);
   assert.equal(result.state.phase, 'idle');
   assert.equal(result.latest.wake_count, 1);
+});
+
+test('native verifier audits a worker gate, idles and wakes on new activity without data.db', (t) => {
+  const h = extensionHarness(t, { native: true });
+  const verified = h.run(`
+const pair = JSON.parse(await doubleSession({ action: 'verify', peerId: 'worker-ext' }, inv));
+await registeredHooks.onPostToolUse({}, inv);
+console.log(JSON.stringify(pair));`, 'double-child-99');
+  writeEvents(h.workerDir, [
+    { type: 'session.start', data: { sessionId: 'worker-ext' } },
+    { type: 'assistant.message', data: { toolRequests: [{ name: 'ask_user', toolCallId: 'gate', arguments: { message: 'Proceed?' } }] } },
+    { type: 'tool.execution_start', data: { toolName: 'ask_user', toolCallId: 'gate' } },
+    { type: 'tool.execution_complete', data: { toolCallId: 'gate', success: true } },
+    { type: 'session.usage_checkpoint', data: {} },
+  ]);
+  const wait = () => execFileSync('python', [watchScript, verified.worker, '--wait', '--out-dir', verified.outDir,
+    '--idle-exit-seconds', '0'], { env: { ...process.env, COPILOT_HOME: h.customHome }, encoding: 'utf8', timeout: 5000 });
+  wait();
+  const [wake] = JSON.parse(readFileSync(join(h.outDir, 'double-wake-bundle.json'), 'utf8'));
+  assert.equal(wake.trigger, 'T1_HUMAN_GATE');
+  writeFileSync(join(h.outDir, 'double-audit.tsv'), auditHeader + auditRow(wake.event_range.join('-')));
+  assert.equal(JSON.parse(wait()).status, 'PARENT_INACTIVE');
+  const resumed = h.run(`
+const status = JSON.parse(await doubleSession({ action: 'status' }, inv));
+const before = deliveries.length;
+await registeredHooks.onUserPromptSubmitted({}, inv);
+console.log(JSON.stringify({ status, before, deliveries }));`);
+  assert.equal(resumed.status.status, 'paired');
+  assert.equal(resumed.status.monitoring, false);
+  assert.equal(resumed.before, 0);
+  assert.deepEqual(resumed.deliveries, [{ targetSessionId: 'double-child-99', message: wakePrompt(h) }]);
 });
 
 test('worker hooks dispatch one runtime wake through pre-tool hooks and deny identical model wake prompts', (t) => {

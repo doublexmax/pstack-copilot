@@ -14,8 +14,12 @@ function copilotHome() {
   return resolve(process.env.COPILOT_HOME || join(process.env.USERPROFILE || process.env.HOME || homedir(), '.copilot'));
 }
 
+function launchArgs(event) {
+  return event.toolName === 'task' || event.toolName === 'create_session' ? event.toolArgs : event.toolArgs?.kickoff;
+}
+
 function managed(event) {
-  const launch = event.toolName === 'task' ? event.toolArgs : event.toolArgs?.kickoff;
+  const launch = launchArgs(event);
   return (event.toolName === 'task' && typeof launch?.name === 'string' && launch.name.startsWith('pstack-'))
     || (typeof launch?.prompt === 'string' && launch.prompt.startsWith('PSTACK_CONTEXT_'));
 }
@@ -85,9 +89,9 @@ function respond(home, phase, event, result) {
 }
 
 function launchKey(event) {
-  const args = event.toolName === 'task'
-    ? { ...event.toolArgs, context_tier: undefined }
-    : { ...event.toolArgs, kickoff: { ...event.toolArgs.kickoff, context_tier: undefined } };
+  const launch = launchArgs(event);
+  const fields = { ...launch, [event.toolName === 'create_session' ? 'contextTier' : 'context_tier']: undefined };
+  const args = launch === event.toolArgs ? fields : { ...event.toolArgs, kickoff: fields };
   const body = JSON.stringify([event.toolName, args], (key, value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.keys(value).sort().map((name) => [name, value[name]])) : value);
@@ -114,8 +118,8 @@ function observe(home, event) {
     };
   }
   const { name, value: dispatch } = candidates[0];
-  const launch = event.toolName === 'task' ? event.toolArgs : event.toolArgs.kickoff;
-  const observedTier = launch.context_tier ?? null;
+  const launch = launchArgs(event);
+  const observedTier = (event.toolName === 'create_session' ? launch.contextTier : launch.context_tier) ?? null;
   const observation = observedTier === dispatch.tier ? 'matched' : 'mismatch';
   const result = { scope: dispatch.scope, dispatch, dispatchRecord: name,
     ...(dispatch.scope === 'opt-out' ? {} : { observedTier, observation }) };
