@@ -114,28 +114,30 @@ async function doubleSession({ action, peerId }) {
 }
 
 async function supervisorFor(sessionId) {
-    if (session?.rpc?.management?.list) {
-        const parent = readMarker(markerPath(sessionId, false));
-        const worker = parent || sessionId;
-        const child = readMarker(markerPath(worker, true));
-        if (!child || (parent && child !== sessionId) || readMarker(markerPath(child, false)) !== worker) return null;
-        try {
-            const { sessions } = await session.rpc.management.list({});
-            const peer = sessions.find(item => item.sessionId === (parent || child));
-            if (!peer || (!parent && peer.parentSessionId !== worker)) return null;
-            if (parent && (await session.rpc.agent.getCurrent()).agent?.id !== "double") return null;
-            return {
-                worker_session_id: worker, double_session_id: child, native: true,
-                worker_is_running: Boolean(parent) && peer.state === "busy",
-                is_running: parent ? doubleTurnActive : peer.state === "busy",
-            };
-        } catch (error) {
-            console.error("Double peer lookup failed", error.message);
-            return null;
-        }
+    if (typeof sessionId !== "string" || !/^[a-zA-Z0-9_-]+$/.test(sessionId)) return null;
+    const parent = readMarker(markerPath(sessionId, false));
+    const worker = parent || sessionId;
+    const child = readMarker(markerPath(worker, true));
+    const linkedWorker = child && readMarker(markerPath(child, false));
+    if (!parent && !linkedWorker) {
+        return (hasSupervisorMarker(sessionId) ? findPair("c.parent_session_id", sessionId) : null)
+            || findPair("c.session_id", sessionId);
     }
-    return (hasSupervisorMarker(sessionId) ? findPair("c.parent_session_id", sessionId) : null)
-        || findPair("c.session_id", sessionId);
+    if (linkedWorker !== worker || (parent && child !== sessionId) || !session?.rpc?.management?.list) return null;
+    try {
+        const { sessions } = await session.rpc.management.list({});
+        const peer = sessions.find(item => item.sessionId === (parent || child));
+        if (!peer || (!parent && peer.parentSessionId !== worker)) return null;
+        if (parent && (await session.rpc.agent.getCurrent()).agent?.id !== "double") return null;
+        return {
+            worker_session_id: worker, double_session_id: child, native: true,
+            worker_is_running: Boolean(parent) && peer.state === "busy",
+            is_running: parent ? doubleTurnActive : peer.state === "busy",
+        };
+    } catch (error) {
+        console.error("Double peer lookup failed", error.message);
+        return null;
+    }
 }
 
 function readJson(path) {
@@ -333,7 +335,7 @@ async function reconcileSupervisorLifecycle(sessionId, workerActivity = false, i
 const onWorkerActivity = (_input, invocation) => reconcileSupervisorLifecycle(invocation.sessionId, true);
 
 session = await joinSession({
-    tools: { definitions: [{
+    tools: [{
         name: "double_session",
         description: "Check Double status, bind an owned verifier child, or select Double in the bound child.",
         parameters: {
@@ -345,8 +347,8 @@ session = await joinSession({
             required: ["action"],
         },
         handler: doubleSession,
-    }] },
-    hooks: { handlers: {
+    }],
+    hooks: {
         onSessionStart: onWorkerActivity,
         onUserPromptSubmitted: onWorkerActivity,
         onPreToolUse: async (input, invocation) => {
@@ -371,7 +373,7 @@ session = await joinSession({
         onSessionEnd: async (_input, invocation) => {
             await reconcileSupervisorLifecycle(invocation.sessionId);
         },
-    } },
+    },
 });
 
 function ensureDoubleRuntime() {

@@ -19,6 +19,10 @@ Choose the path that matches your invocation:
 
 ## Attach a Double child session
 
+Check the `create_session` schema. For a nested `kickoff`, use the App procedure below. For top-level `prompt` and `contextTier`, use the CLI procedure. Attach only from the worker that owns the verifier.
+
+### CLI
+
 1. **Identify the worker.** Call `double_session` with `{"action":"status"}` inside the worker. Use its `sessionId`. Peer lists omit the caller. For another worker, have that worker attach its own verifier. If `child` is present, inspect that child instead of starting another. A pending pair still needs the child to verify.
 
 2. **Resolve the verifier model and kickoff context through `context-routing`.**
@@ -30,7 +34,7 @@ Choose the path that matches your invocation:
 
    ```powershell
    node "<pstack>\scripts\context-routing.mjs" resolve `
-     --target create_session `
+     --target create_session --session-format native `
      --role "double verifier" --member <member_index> `
      --workload bounded --why "Supervise worker session claims and verification artifacts." `
      --input "<worker_events_jsonl>" `
@@ -51,11 +55,17 @@ Choose the path that matches your invocation:
    }
    ```
 
-4. **Bind the child immediately.** Call `double_session` with `{"action":"bind","peerId":"<double_session_id>"}`. The extension checks `parentSessionId` before it writes `double-supervised`. Do not write markers by hand. Check `status` for the same child and `paired`. A pending pair, a ready extension, or an accepted message does not prove supervision. Confirm `monitoring: true` or a new audit entry in the child's `files` directory before reporting active supervision. Report failures instead of starting duplicate sessions.
+4. **Bind the child immediately.** Call `double_session` with `{"action":"bind","peerId":"<double_session_id>"}`. If the new child is not yet visible, retry briefly with the same ID. The extension checks `parentSessionId` before it writes `double-supervised`. Do not write CLI markers by hand. Check `status` for the same child and `paired`. Confirm `monitoring: true` or a new audit entry before reporting active supervision. Report failures instead of starting duplicate sessions.
+
+### App
+
+1. Use `list_sessions_and_chats` to identify the worker. Follow CLI step 2 for model selection and invoke [context-routing](../context-routing/SKILL.md). Resolve `--target create_session` without `--session-format native`. Use the App's `kickoff.context_tier` schema as host evidence.
+2. Call `create_session` with `session_kind: "chat"`, `name: "Double: <worker_name>"` and `coordinate_with_creator: false`. Copy `toolArguments.kickoff` into `kickoff`. Add `agent: "double"` and `mode: "interactive"` inside `kickoff`. Begin `kickoff.prompt` with the exact declaration. On the next line tell the child to invoke `double` in verify mode for the worker ID and enter the silent `--wait` loop. Do not schedule a timer.
+3. Write the returned child ID to `<worker_session_dir>/double-supervised`. The App extension checks `chat_parent_links` in `data.db`. Confirm the monitor or a new audit entry in the child's files before reporting supervision.
 
 ## How Double stays alive when the worker is active and idle when the worker is idle
 
-The extension checks live peers and matching worker and verifier markers. The worker never sends wake requests or claim summaries. The verifier keeps its own audit files.
+The CLI extension checks live peers and matching worker and verifier markers. The worker never sends wake requests or claim summaries. The verifier keeps its own audit files.
 
 The extension and Python monitor share `<double_artifacts_dir>/double-lifecycle.json`. Atomic writes keep the JSON complete. A SQLite transaction in `double-lifecycle.lock` serializes transitions for the worker and Double pair and releases ownership on process exit. The record contains `phase`, `queued`, `monitors`, `monitor_pid`, `worker_active`, `wake_count`, `wake_accepted`, and `last_event_size`. The only phases are `idle`, `wake_pending`, and `watching`. Do not edit this runtime-owned file.
 
@@ -78,7 +88,7 @@ The extension and Python monitor share `<double_artifacts_dir>/double-lifecycle.
 
 ### Step 1. Run the synchronous monitor with `--wait`
 
-In the child, call `double_session` with `{"action":"verify","peerId":"<worker_session_id>"}`. This selects and confirms the `double` agent. If the worker has not bound the child yet, retry briefly. Stop and report any unresolved failure. Never attach another verifier. Use the returned `outDir` as `<double_artifacts_dir>`, never the worker's directory. Run the monitor with `mode: "sync"` and `initial_wait: 600`.
+In a CLI child, call `double_session` with `{"action":"verify","peerId":"<worker_session_id>"}`. This selects and confirms the `double` agent. If the worker has not bound the child yet, retry briefly. Stop and report any unresolved failure. Use the returned `outDir` as `<double_artifacts_dir>`. In an App child, use its own `<double_session_dir>\files` directly. Never attach another verifier or write to the worker's directory. Run the monitor with `mode: "sync"` and `initial_wait: 600`.
 
 ```powershell
 python "<skill_dir>\scripts\double_watch.py" <worker_session_id> --wait --out-dir "<double_artifacts_dir>"

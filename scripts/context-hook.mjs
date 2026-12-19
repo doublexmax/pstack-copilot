@@ -14,8 +14,12 @@ function copilotHome() {
   return resolve(process.env.COPILOT_HOME || join(process.env.USERPROFILE || process.env.HOME || homedir(), '.copilot'));
 }
 
+function nativeSession(event) {
+  return event.toolName === 'create_session' && !event.toolArgs?.kickoff;
+}
+
 function launchArgs(event) {
-  return event.toolName === 'task' || event.toolName === 'create_session' ? event.toolArgs : event.toolArgs?.kickoff;
+  return event.toolName === 'task' || nativeSession(event) ? event.toolArgs : event.toolArgs?.kickoff;
 }
 
 function managed(event) {
@@ -90,7 +94,7 @@ function respond(home, phase, event, result) {
 
 function launchKey(event) {
   const launch = launchArgs(event);
-  const fields = { ...launch, [event.toolName === 'create_session' ? 'contextTier' : 'context_tier']: undefined };
+  const fields = { ...launch, [nativeSession(event) ? 'contextTier' : 'context_tier']: undefined };
   const args = launch === event.toolArgs ? fields : { ...event.toolArgs, kickoff: fields };
   const body = JSON.stringify([event.toolName, args], (key, value) =>
     value && typeof value === 'object' && !Array.isArray(value)
@@ -119,7 +123,7 @@ function observe(home, event) {
   }
   const { name, value: dispatch } = candidates[0];
   const launch = launchArgs(event);
-  const observedTier = (event.toolName === 'create_session' ? launch.contextTier : launch.context_tier) ?? null;
+  const observedTier = (nativeSession(event) ? launch.contextTier : launch.context_tier) ?? null;
   const observation = observedTier === dispatch.tier ? 'matched' : 'mismatch';
   const result = { scope: dispatch.scope, dispatch, dispatchRecord: name,
     ...(dispatch.scope === 'opt-out' ? {} : { observedTier, observation }) };

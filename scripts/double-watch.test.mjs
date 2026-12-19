@@ -2029,8 +2029,8 @@ export const session = {
 };
 export async function emit(event) { await Promise.all([...listeners].map((listener) => listener(event))); }
 export async function joinSession(cfg) {
-  registeredHooks = cfg.hooks.handlers;
-  doubleSession = cfg.tools?.definitions.find(tool => tool.name === 'double_session')?.handler;
+  registeredHooks = cfg.hooks;
+  doubleSession = cfg.tools?.find(tool => tool.name === 'double_session')?.handler;
   if (${native}) {
     let agent = null;
     session.rpc.agent = {
@@ -2129,6 +2129,16 @@ function lifecycleState(phase, values = {}) {
 function wakePrompt(harness) {
   return `Parent session active; run python "${watchScript}" worker-ext --wait --out-dir "${harness.outDir}" and append audit rows to double-audit.tsv in "${harness.outDir}".`;
 }
+
+test('App pairs still wake when the SDK exposes peer management', (t) => {
+  const h = extensionHarness(t);
+  const result = h.run(`
+session.rpc.management = { list: async () => ({ sessions: [] }) };
+await registeredHooks.onUserPromptSubmitted({}, inv);
+console.log(JSON.stringify(deliveries));`);
+  assert.deepEqual(result, [{ transport: 'rpc', name: 'send_session_message',
+    arguments: { session_id: 'double-child-99', delivery_mode: 'immediate', message: wakePrompt(h) } }]);
+});
 
 test('native Double requires an owned child and confirmed agent before waking it without data.db', (t) => {
   const h = extensionHarness(t, { native: true, marker: false });

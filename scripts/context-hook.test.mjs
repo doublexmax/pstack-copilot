@@ -346,7 +346,7 @@ test('observations consume dispatch decisions without guessing across identical 
 test('native Double launch is routed, observed and rejected on model mismatch', (t) => {
   const f = fixture(t);
   const plan = resolveRole({
-    role: 'double verifier', target: 'create_session', member: 0,
+    role: 'double verifier', target: 'create_session', sessionFormat: 'native', member: 0,
     workload: 'bounded', why: 'Verify worker claims.', support: 'supported',
     source: 'Current exact-model schema', hostContext: true, hostSource: 'Current create_session schema',
   }, f);
@@ -361,6 +361,23 @@ test('native Double launch is routed, observed and rejected on model mismatch', 
     .output.permissionDecision, 'deny');
 });
 
+test('App create_session enforces model and tier on a nested kickoff', (t) => {
+  const f = fixture(t);
+  const plan = resolveRole({
+    role: 'double verifier', target: 'create_session', member: 0,
+    workload: 'bounded', why: 'Verify worker claims.', support: 'supported',
+    source: 'Current exact-model schema', hostContext: true, hostSource: 'Current App schema',
+  }, f);
+  const kickoff = { model: 'claude-opus-5.5', reasoning_effort: 'max', context_tier: 'default',
+    agent: 'double', prompt: `${plan.declaration}\nVerify.` };
+  const event = envelope({ toolName: 'create_session', toolArgs: { name: 'Double: test', kickoff } });
+  const expected = { ...event.toolArgs, kickoff: { ...kickoff, context_tier: 'long_context' } };
+  assert.deepEqual(runHook('preToolUse', event, f).output, { modifiedArgs: expected });
+  assert.equal(runHook('postToolUse', { ...event, toolArgs: expected }, f).record.observation, 'matched');
+  const wrong = { ...event.toolArgs, kickoff: { ...kickoff, model: 'other' } };
+  assert.equal(runHook('preToolUse', { ...event, toolArgs: wrong }, f).record.reason, 'model-support-evidence-mismatch');
+});
+
 test('task and kickoff observations retain dispatch policy when policy or opt-out changes in flight', (t) => {
   const f = fixture(t);
   for (const target of ['task', 'create_session', 'open_pr_session', 'open_issue_session']) {
@@ -371,7 +388,7 @@ test('task and kickoff observations retain dispatch policy when policy or opt-ou
       source: 'Current exact-model schema', hostContext: true, hostSource: 'Current launch schema',
     }, f);
     const prompt = `${plan.declaration}\nRead one helper.`;
-    const event = envelope({ toolName: target, toolArgs: target === 'task' || target === 'create_session'
+    const event = envelope({ toolName: target, toolArgs: target === 'task'
       ? { ...plan.toolArguments, name: 'pstack-reader', prompt }
       : { name: 'Read helper', kickoff: { ...plan.toolArguments.kickoff, prompt } } });
     const pre = runHook('preToolUse', event, f);

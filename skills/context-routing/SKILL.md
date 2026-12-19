@@ -57,8 +57,8 @@ node "<pstack>\scripts\context-routing.mjs" resolve `
    A blocked result has no tool arguments and exits nonzero. Fix the reported cause; do not drop the context field.
 6. Copy the returned arguments into the real tool call.
    For `task`, copy the returned model, effort, and `context_tier`.
-   For `create_session`, copy `toolArguments` directly. Use `model`, `reasoningEffort`, and `contextTier` when present. Put the declaration on line 1 of `prompt`.
-   For `open_pr_session` and `open_issue_session`, copy `toolArguments.kickoff` into the kickoff object.
+   If `create_session` exposes top-level `prompt` and `contextTier`, add `--session-format native` to `resolve`. Copy `toolArguments` directly, including `model`, `reasoningEffort`, and `contextTier` when present.
+   If the host exposes `kickoff`, use the default format. Copy `toolArguments.kickoff` into the kickoff object.
    Omit model and effort when the result omits them. Do not replace the selected model to obtain a tier.
    Prefix the task name with `pstack-`. Start its prompt, or `kickoff.prompt`, with the exact returned `declaration` line, then a newline and the brief.
    Do not add a second declaration. Keep the other arguments unchanged.

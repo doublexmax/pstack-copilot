@@ -140,9 +140,11 @@ test('fixed policies select the same tier for tasks and every kickoff target reg
       for (const target of ['task', 'create_session', 'open_pr_session', 'open_issue_session']) {
         const result = resolveRole(request({ target, workload }), f);
         const args = { model: 'gpt-6.2-sol', reasoning_effort: 'max', context_tier: tier };
-        assert.deepEqual(result.toolArguments, target === 'create_session'
-          ? { model: 'gpt-6.2-sol', reasoningEffort: 'max', contextTier: tier }
-          : target === 'task' ? args : { kickoff: args });
+        assert.deepEqual(result.toolArguments, target === 'task' ? args : { kickoff: args });
+        if (target === 'create_session') {
+          assert.deepEqual(resolveRole(request({ target, workload, sessionFormat: 'native' }), f).toolArguments,
+            { model: 'gpt-6.2-sol', reasoningEffort: 'max', contextTier: tier });
+        }
       }
     }
   }
@@ -199,9 +201,7 @@ test('Double resolves the original shipped multi-vendor pool without personal ov
     const result = resolveRole(request({
       role: 'double verifier', member, model: undefined, effort: undefined, target: 'create_session',
     }), f);
-    assert.deepEqual(result.toolArguments, {
-      model: expected.model, reasoningEffort: expected.reasoning_effort, contextTier: expected.context_tier,
-    });
+    assert.deepEqual(result.toolArguments, { kickoff: expected });
   }
   assert.deepEqual(resolveRole(request({ model: undefined, effort: undefined }), f).toolArguments, {
     model: 'gpt-6.2-sol', reasoning_effort: 'max', context_tier: 'long_context',
@@ -215,7 +215,7 @@ test('a single-model Double override replaces the entire default pool', (t) => {
     role: 'double verifier', member: 0, model: undefined, effort: undefined, target: 'create_session',
   });
   assert.deepEqual(resolveRole(launch, f).toolArguments, {
-    model: 'gpt-6.2-sol', reasoningEffort: 'xhigh', contextTier: 'long_context',
+    kickoff: { model: 'gpt-6.2-sol', reasoning_effort: 'xhigh', context_tier: 'long_context' },
   });
   assert.throws(() => resolveRole({ ...launch, member: 1 }, f), /invalid panel member/);
 });
@@ -253,7 +253,10 @@ test('both aliases preserve omitted model and effort and leave task and kickoff 
     const kickoff = resolveRole(request({
       target: 'create_session', model: alias, effort: undefined, workload: 'large-corpus',
     }), f);
-    assert.deepEqual(kickoff.toolArguments, { contextTier: 'default' });
+    assert.deepEqual(kickoff.toolArguments, { kickoff: { context_tier: 'default' } });
+    assert.deepEqual(resolveRole(request({
+      target: 'create_session', sessionFormat: 'native', model: alias, effort: undefined, workload: 'large-corpus',
+    }), f).toolArguments, { contextTier: 'default' });
     assert.equal(kickoff.decision.reason, 'kickoff-model-unresolved');
   }
 });
@@ -316,10 +319,10 @@ test('managed task and kickoff binding preserves all other arguments and is idem
   assert.deepEqual(routed.output, { modifiedArgs: { ...original.toolArgs, context_tier: 'long_context' } });
   assert.equal(Object.hasOwn(routed.output, 'permissionDecision'), false);
   assert.deepEqual(routeToolCall({ ...original, toolArgs: routed.output.modifiedArgs }, f).output, routed.output);
-  const session = resolveRole(request({ target: 'open_pr_session', workload: 'large-corpus' }), f);
+  const session = resolveRole(request({ target: 'create_session', workload: 'large-corpus' }), f);
   const kickoff = { ...session.toolArguments.kickoff, prompt: `${session.declaration}\nRead the corpus.`, mode: 'autopilot' };
   const args = { name: 'Corpus review', execution_location: 'cloud', kickoff, notify_on_idle: 'once' };
-  assert.deepEqual(routeToolCall({ toolName: 'open_pr_session', toolArgs: args }, f).output, {
+  assert.deepEqual(routeToolCall({ toolName: 'create_session', toolArgs: args }, f).output, {
     modifiedArgs: { ...args, kickoff: { ...kickoff, context_tier: 'long_context' } },
   });
 });

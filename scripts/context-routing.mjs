@@ -217,6 +217,9 @@ export function resolveRole(request, { root = ROOT, home = copilotHome() } = {})
   const context = loadContextPolicy({ root, home });
   const target = request.target ?? 'task';
   if (!TARGETS.has(target)) throw new Error(`unknown launch target ${target}`);
+  if (request.sessionFormat !== undefined && (target !== 'create_session' || request.sessionFormat !== 'native')) {
+    throw new Error('use --session-format native only with --target create_session');
+  }
   const models = selectedModels(context);
   const choices = models.choices.get(request.role);
   if (!choices) throw new Error(`unknown role ${request.role}`);
@@ -254,13 +257,13 @@ export function resolveRole(request, { root = ROOT, home = copilotHome() } = {})
   decision.diagnostics.push(...models.diagnostics);
   const result = { decision, declaration: `${DECLARATION_PREFIX}${JSON.stringify(declared)}` };
   if (decision.status === 'resolved') {
-    const args = { ...(choice.model ? choice : {}), context_tier: decision.tier };
-    if (target === 'create_session') {
+    if (request.sessionFormat === 'native') {
       result.toolArguments = {
         ...(choice.model ? { model: choice.model, reasoningEffort: choice.reasoning_effort } : {}),
         contextTier: decision.tier,
       };
     } else {
+      const args = { ...(choice.model ? choice : {}), context_tier: decision.tier };
       result.toolArguments = target === 'task' ? args : { kickoff: args };
     }
   }
@@ -270,7 +273,7 @@ export function resolveRole(request, { root = ROOT, home = copilotHome() } = {})
 export function routeToolCall(event, { root = ROOT, home = copilotHome() } = {}) {
   if (!TARGETS.has(event.toolName)) return { scope: 'unmanaged', reason: 'not-a-delegate', output: {} };
   object(event.toolArgs, 'toolArgs');
-  const native = event.toolName === 'create_session';
+  const native = event.toolName === 'create_session' && !event.toolArgs.kickoff;
   const launch = native || event.toolName === 'task' ? event.toolArgs : event.toolArgs.kickoff;
   const prompt = typeof launch?.prompt === 'string' ? launch.prompt : '';
   const managed = (event.toolName === 'task' && typeof launch.name === 'string' && launch.name.startsWith('pstack-'))
@@ -326,7 +329,7 @@ function parseArgs(argv) {
     '--role': 'role', '--workload': 'workload', '--why': 'why', '--member': 'member',
     '--model': 'model', '--effort': 'effort',
     '--support': 'support', '--source': 'source', '--host-context': 'hostContext',
-    '--host-source': 'hostSource', '--target': 'target', '--default': 'defaultMode',
+    '--host-source': 'hostSource', '--target': 'target', '--session-format': 'sessionFormat', '--default': 'defaultMode',
   };
   for (let i = 1; i < argv.length; i += 1) {
     const flag = argv[i];
@@ -355,7 +358,7 @@ function parseArgs(argv) {
     values.hostContext = values.hostContext === 'supported' ? true : values.hostContext === 'unsupported' ? false : null;
   }
   const allowed = command === 'resolve'
-    ? ['inputs', 'roles', 'role', 'workload', 'why', 'member', 'model', 'effort', 'support', 'source', 'hostContext', 'hostSource', 'target']
+    ? ['inputs', 'roles', 'role', 'workload', 'why', 'member', 'model', 'effort', 'support', 'source', 'hostContext', 'hostSource', 'target', 'sessionFormat']
     : command === 'set-policy' ? ['inputs', 'roles', 'defaultMode'] : ['inputs', 'roles', 'role'];
   for (const key of Object.keys(values)) if (!allowed.includes(key)) throw new Error(`${command} does not accept ${key}`);
   if (command !== 'resolve' && values.inputs.length) throw new Error(`${command} does not accept --input`);
