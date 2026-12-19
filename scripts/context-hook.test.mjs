@@ -343,6 +343,24 @@ test('observations consume dispatch decisions without guessing across identical 
   assert.equal(ambiguous.record.status, 'unverified');
 });
 
+test('native Double launch is routed, observed and rejected on model mismatch', (t) => {
+  const f = fixture(t);
+  const plan = resolveRole({
+    role: 'double verifier', target: 'create_session', member: 0,
+    workload: 'bounded', why: 'Verify worker claims.', support: 'supported',
+    source: 'Current exact-model schema', hostContext: true, hostSource: 'Current create_session schema',
+  }, f);
+  assert.deepEqual(plan.toolArguments, {
+    model: 'claude-opus-5.5', reasoningEffort: 'max', contextTier: 'long_context',
+  });
+  const args = { ...plan.toolArguments, name: 'Double: test', prompt: `${plan.declaration}\nVerify.` };
+  const event = envelope({ toolName: 'create_session', toolArgs: { ...args, contextTier: 'default' } });
+  assert.deepEqual(runHook('preToolUse', event, f).output, { modifiedArgs: args });
+  assert.equal(runHook('postToolUse', { ...event, toolArgs: args }, f).record.observation, 'matched');
+  assert.equal(runHook('preToolUse', { ...event, toolArgs: { ...args, model: 'other' } }, f)
+    .output.permissionDecision, 'deny');
+});
+
 test('task and kickoff observations retain dispatch policy when policy or opt-out changes in flight', (t) => {
   const f = fixture(t);
   for (const target of ['task', 'create_session', 'open_pr_session', 'open_issue_session']) {
@@ -353,7 +371,7 @@ test('task and kickoff observations retain dispatch policy when policy or opt-ou
       source: 'Current exact-model schema', hostContext: true, hostSource: 'Current launch schema',
     }, f);
     const prompt = `${plan.declaration}\nRead one helper.`;
-    const event = envelope({ toolName: target, toolArgs: target === 'task'
+    const event = envelope({ toolName: target, toolArgs: target === 'task' || target === 'create_session'
       ? { ...plan.toolArguments, name: 'pstack-reader', prompt }
       : { name: 'Read helper', kickoff: { ...plan.toolArguments.kickoff, prompt } } });
     const pre = runHook('preToolUse', event, f);

@@ -1976,7 +1976,7 @@ print(json.dumps(observations))
   assert.deepEqual(result, Array.from({ length: 3 }, () => ({ live: 1, suppressed: 7, idle: 1, errors: [] })));
 });
 
-function extensionHarness(t, { sessionId = 'worker-ext', marker = true, workerRunning = 0, doubleRunning = 0 } = {}) {
+function extensionHarness(t, { sessionId = 'worker-ext', marker = true, workerRunning = 0, doubleRunning = 0, native = false } = {}) {
   const base = mkdtempSync(join(tmpdir(), 'double-ext-test-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const sdkDir = join(base, 'node_modules', '@github', 'copilot-sdk');
@@ -1988,6 +1988,7 @@ function extensionHarness(t, { sessionId = 'worker-ext', marker = true, workerRu
   }));
   writeFileSync(join(sdkDir, 'extension.mjs'), `
 export let registeredHooks;
+export let doubleSession;
 export const deliveries = [];
 const listeners = new Set();
 let deliveryError;
@@ -2026,7 +2027,26 @@ export const session = {
   on: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
 };
 export async function emit(event) { await Promise.all([...listeners].map((listener) => listener(event))); }
-export async function joinSession(cfg) { registeredHooks = cfg.hooks; return session; }
+export async function joinSession(cfg) {
+  registeredHooks = cfg.hooks.handlers ?? cfg.hooks;
+  doubleSession = cfg.tools?.definitions.find(tool => tool.name === 'double_session')?.handler;
+  if (${native}) {
+    let agent = null;
+    session.rpc.agent = {
+      select: async ({ name }) => { agent = { id: name }; return { agent }; },
+      getCurrent: async () => ({ agent }),
+    };
+    session.rpc.management = {
+      list: async () => ({ sessions: [
+        { sessionId: 'worker-ext', state: 'busy' },
+        { sessionId: 'double-child-99', parentSessionId: 'worker-ext', state: 'idle' },
+        { sessionId: 'other', parentSessionId: 'someone-else', state: 'idle' },
+      ].filter(peer => peer.sessionId !== session.sessionId) }),
+      message: async request => { await deliver(request); return { accepted: true }; },
+    };
+  }
+  return session;
+}
 `);
 
   const customHome = join(base, 'copilot-home');
@@ -2045,6 +2065,7 @@ export async function joinSession(cfg) { registeredHooks = cfg.hooks; return ses
   db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)').run('double-child-99', 'Double: worker', 'double', doubleRunning, 0, null, '2026-11-01T00:00:00Z');
   db.prepare('INSERT INTO chat_parent_links VALUES (?, ?)').run('double-child-99', 'worker-ext');
   db.close();
+  if (native) rmSync(join(customHome, 'data.db'));
 
   const extCopy = join(base, 'extension.mjs');
   const extSrc = readFileSync(join(root, 'extensions', 'double', 'extension.mjs'), 'utf8')
@@ -2054,15 +2075,15 @@ export async function joinSession(cfg) { registeredHooks = cfg.hooks; return ses
   const statePath = join(outDir, 'double-lifecycle.json');
   return {
     base, customHome, outDir, statePath, workerDir,
-    run(code) {
+    run(code, current = sessionId) {
       const runner = join(base, 'run.mjs');
       writeFileSync(runner, `
 import './extension.mjs';
-import { registeredHooks, session, deliveries, emit, failNextDelivery, denyNextDeliveryResult } from '@github/copilot-sdk/extension';
+import { registeredHooks, session, deliveries, emit, failNextDelivery, denyNextDeliveryResult, doubleSession } from '@github/copilot-sdk/extension';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
-const inv = { sessionId: ${JSON.stringify(sessionId)} };
+const inv = { sessionId: session.sessionId };
 const statePath = ${JSON.stringify(statePath)};
 const readState = () => existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : null;
 const writeState = (state) => writeFileSync(statePath, JSON.stringify(state));
@@ -2080,7 +2101,7 @@ ${code}
 `);
       return JSON.parse(execFileSync(process.execPath, [runner], {
         cwd: base,
-        env: { ...process.env, COPILOT_HOME: customHome, DOUBLE_TEST_SESSION_ID: sessionId },
+        env: { ...process.env, COPILOT_HOME: customHome, DOUBLE_TEST_SESSION_ID: current },
         encoding: 'utf8',
         timeout: 10_000,
       }).trim());
@@ -2107,6 +2128,48 @@ function lifecycleState(phase, values = {}) {
 function wakePrompt(harness) {
   return `Parent session active; run python "${watchScript}" worker-ext --wait --out-dir "${harness.outDir}" and append audit rows to double-audit.tsv in "${harness.outDir}".`;
 }
+
+test('native Double requires an owned child and confirmed agent before waking it without data.db', (t) => {
+  const h = extensionHarness(t, { native: true, marker: false });
+  const worker = h.run(`
+const wrong = await doubleSession({ action: 'bind', peerId: 'other' }, inv);
+const bound = await doubleSession({ action: 'bind', peerId: 'double-child-99' }, inv);
+await registeredHooks.onPostToolUse({}, inv);
+console.log(JSON.stringify({ wrong, bound, deliveries }));`);
+  assert.equal(worker.wrong.resultType, 'failure');
+  assert.equal(JSON.parse(worker.bound).status, 'pending');
+  assert.deepEqual(worker.deliveries, []);
+  const child = h.run(`
+const verified = await doubleSession({ action: 'verify', peerId: 'worker-ext' }, inv);
+console.log(JSON.stringify({ verified, agent: await session.rpc.agent.getCurrent() }));`, 'double-child-99');
+  assert.equal(child.agent.agent.id, 'double');
+  assert.equal(JSON.parse(child.verified).outDir, h.outDir);
+  const result = h.run(`
+await registeredHooks.onUserPromptSubmitted({}, inv);
+await registeredHooks.onPostToolUse({}, inv);
+console.log(JSON.stringify({ deliveries, state: readState() }));`);
+  assert.deepEqual(result.deliveries, [{ targetSessionId: 'double-child-99', message: wakePrompt(h) }]);
+  assert.equal(result.state.wake_accepted, true);
+});
+
+test('native Double rejects a failed agent switch and never wakes a stale peer', (t) => {
+  const h = extensionHarness(t, { native: true });
+  const failure = h.run(`
+session.rpc.agent.select = async () => ({ agent: { id: 'double' } });
+console.log(JSON.stringify(await doubleSession({ action: 'verify', peerId: 'worker-ext' }, inv)));`, 'double-child-99');
+  assert.equal(failure.resultType, 'failure');
+  assert.equal(existsSync(join(h.outDir, 'double-worker')), false);
+  writeFileSync(join(h.outDir, 'double-worker'), 'worker-ext');
+  const result = h.run(`
+session.rpc.management.message = async () => ({ accepted: false });
+await registeredHooks.onUserPromptSubmitted({}, inv);
+const state = readState();
+session.rpc.management.list = async () => ({ sessions: [] });
+await registeredHooks.onUserPromptSubmitted({}, inv);
+console.log(JSON.stringify({ state, latest: readState() }));`);
+  assert.equal(result.state.phase, 'idle');
+  assert.equal(result.latest.wake_count, 1);
+});
 
 test('worker hooks dispatch one runtime wake through pre-tool hooks and deny identical model wake prompts', (t) => {
   const harness = extensionHarness(t);
