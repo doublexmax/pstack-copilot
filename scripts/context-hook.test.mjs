@@ -174,15 +174,16 @@ test('stdio session-start opt-outs bypass an unavailable routing checkout', (t) 
   }
 });
 
-test('the whole /steward and /junior commands clear opt-out but quoted prose does not', (t) => {
+test('the whole /steward and /junior commands clear opt-out but prose does not', (t) => {
   const f = fixture(t);
   const event = launch(f);
   const state = join(f.home, 'session-state', 'session-1', 'files', 'pstack-context-opt-out');
-  for (const command of ['/steward', '/junior']) {
+  for (const [command, prose] of [['/steward', 'Explain "/steward".'], ['/junior', 'Work as Junior.']]) {
     runHook('userPromptSubmitted', envelope({ prompt: 'skip poteto mode' }), f);
     assert.equal(existsSync(state), true);
-    assert.deepEqual(runHook('userPromptSubmitted', envelope({ prompt: `Explain "${command}".` }), f), { output: {} });
+    assert.deepEqual(runHook('userPromptSubmitted', envelope({ prompt: prose }), f), { output: {} });
     assert.equal(existsSync(state), true);
+    assert.deepEqual(runHook('preToolUse', event, f).output, {});
     const entered = runHook('userPromptSubmitted', envelope({ prompt: command }), f);
     assert.equal(existsSync(state), false);
     assert.equal(entered.record.reason, 'explicit-re-entry');

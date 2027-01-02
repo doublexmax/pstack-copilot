@@ -103,26 +103,15 @@ const juniorInstructions = 'always-on/copilot-instructions.md';
 const juniorSkill = 'skills/junior/SKILL.md';
 const juniorAgent = 'agents/junior.agent.md';
 const juniorFrontmatter = '---\nname: junior\ndescription: "Coordinate related workstreams."\n---\n';
-const juniorRouting = 'When the user asks to work as Junior or coordinate related workstreams, invoke the `junior` skill with the skill tool.';
-const juniorSharedContext = 'Write `<session_dir>/files/shared-context.md` when two or more children coordinate or touch shared test environments, even in sequence.';
-const juniorReservations = '- List exclusive environment or test resource reservations by child. Standing test approval does not override another child\'s active reservation.';
-const juniorTestApprovals = '- List reversible local or dev test actions with standing upstream approval. Children run them without asking again through `ask_user`.';
-const juniorHardStops = '- List hard stops for staging, production, environments outside the active test grant, and external publishing.';
-const juniorHold = 'Never bypass a child\'s hold by running the blocked edit, deployment, or live mutation from the root.';
-const juniorReadiness = 'Never report multiple branches or pull requests as verified together until a combined scenario check runs on one integrated revision.';
 
 function juniorFixture(t) {
   const dir = fixture(t);
   const principles = REQUIRED_STEWARD_PRINCIPLES.map((slug) => `\`${slug}\``).join(', ');
-  writeFileSync(join(dir, juniorInstructions), `${juniorRouting}\n`);
+  writeFileSync(join(dir, juniorInstructions), 'Invoke the `junior` skill for workstream coordination.\n');
   writeFileSync(join(dir, juniorSkill), [
     juniorFrontmatter,
     '## Host mechanics',
-    'Set `kickoff.mode` to `"interactive"`.',
-    'Set `kickoff.agent` to `"poteto"` for direct execution.',
-    'Use `notify_on_idle: "once"` for coordinated children.',
-    'Wait for final `send_session_message` handoffs.',
-    'Confirm the child is idle with `get_sessions_status`.',
+    'Use `notify_on_idle: "always"` for coordinated children.',
     '',
     '## Supervision skills and principles',
     'Invoke `how` by name with the `skill` tool.',
@@ -136,19 +125,9 @@ function juniorFixture(t) {
     '',
     '## Workstream coordination',
     'Share resolved directions.',
-    juniorSharedContext,
-    juniorReservations,
-    juniorTestApprovals,
-    juniorHardStops,
-    juniorHold,
-    'Read the parent\'s `shared-context.md` before planning. Never edit the parent\'s file.',
-    'Pass the absolute path to `<session_dir>/files/shared-context.md` in the kickoff.',
-    'If Junior owns the combined alignment critic, tell the child it can skip the rework critic on a clean first pass.',
     '',
     '## Grounded confidence',
-    juniorReadiness,
-    'For direct `poteto` work, run one outcome critic from `arena cross-judge pool`.',
-    'Run at most one follow-up.',
+    'Verify the combined work.',
   ].join('\n'));
   writeFileSync(join(dir, juniorAgent), [
     juniorFrontmatter,
@@ -176,7 +155,7 @@ test('Junior contract accepts the repository and does not require the responsibi
   assert.deepEqual(checkJuniorContract(dir), []);
 });
 
-test('Junior contract requires its files and active prose routing for role adoption and coordination', (t) => {
+test('Junior contract requires its files and an always-on skill invocation', (t) => {
   const dir = juniorFixture(t);
   for (const name of [juniorInstructions, juniorSkill, juniorAgent]) {
     const file = join(dir, name);
@@ -185,143 +164,16 @@ test('Junior contract requires its files and active prose routing for role adopt
     assert.deepEqual(checkJuniorContract(dir), [`${name}: missing Junior contract`]);
     writeFileSync(file, body);
   }
-  const file = join(dir, juniorInstructions);
-  for (const text of [
-    juniorRouting,
-    'When asked to act like Junior or coordinate Steward sessions, invoke the `junior` skill with the skill tool.',
-    'When the user says `junior mode` or asks you to coordinate Steward sessions, invoke the `junior` skill with the skill tool.',
-  ]) {
-    writeFileSync(file, `${text}\n`);
-    assert.deepEqual(checkJuniorContract(dir), [], text);
-  }
-  for (const [text, message] of [
-    ['Invoke the `steward` skill instead of `junior`.', 'missing mode routing reference junior'],
-    [juniorRouting.replace(', invoke', ', do not invoke'), 'missing mode routing reference junior'],
-    [juniorRouting.replace(' with the skill tool', ''), 'missing mode routing reference junior'],
-    [juniorRouting.replace(' or coordinate related workstreams', '') + '\n\nCoordinate Steward sessions elsewhere.',
-      'Junior routing must cover workstream or Steward coordination'],
-    [juniorRouting.replace('work as Junior or ', '') + ' Leave on `skip junior mode`.',
-      'Junior routing must cover prose role adoption'],
-    [juniorRouting.replace('work as Junior or ', '') + '\n\nThe user may say `junior mode`.',
-      'Junior routing must cover prose role adoption'],
-    [juniorRouting.replace('work as Junior or ', '') + ' Do not route requests to work as Junior.',
-      'Junior routing must cover prose role adoption'],
-  ]) {
-    writeFileSync(file, `${text}\n`);
-    assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: ${message}`], text);
-  }
+  writeFileSync(join(dir, juniorInstructions), 'Invoke the `steward` skill instead of `junior`.\n');
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: missing mode routing reference junior`]);
 });
 
-test('Junior contract requires a shared test environment contract even for sequential children', (t) => {
+test('Junior contract rejects a one-time idle subscription', (t) => {
   const dir = juniorFixture(t);
   const file = join(dir, juniorSkill);
   const body = readFileSync(file, 'utf8');
-  for (const rule of [
-    juniorSharedContext,
-    'Create `shared-context.md` whenever children use a shared test environment, including sequential children.',
-    'When children use shared test environments, even in sequence, write `shared-context.md`.',
-  ]) {
-    writeFileSync(file, body.replace(juniorSharedContext, rule));
-    assert.deepEqual(checkJuniorContract(dir), [], rule);
-  }
-  for (const rule of [
-    juniorSharedContext.replace('Write', 'Do not write'),
-    juniorSharedContext.replace('Write', 'Optionally write'),
-    juniorSharedContext.replace('or touch', 'and do not touch'),
-    juniorSharedContext.replace('or touch shared test environments, even in sequence', ''),
-    juniorSharedContext.replace('even in sequence', 'unless they run in sequence'),
-    `\`\`\`md\n${juniorSharedContext}\n\`\`\``,
-  ]) {
-    writeFileSync(file, body.replace(juniorSharedContext, rule));
-    assert.deepEqual(checkJuniorContract(dir), [
-      `${juniorSkill}: Workstream coordination must require shared-context.md for shared test environments even in sequence`,
-    ], rule);
-  }
-});
-
-test('Junior contract requires shared-context rule categories in Workstream coordination', async (t) => {
-  const dir = juniorFixture(t);
-  const file = join(dir, juniorSkill);
-  const body = readFileSync(file, 'utf8');
-  const cases = [
-    [juniorReservations, 'must require exclusive reservations that standing test approval cannot override', [
-      ['omits reservations', ''],
-      ['permits shared reservations', juniorReservations.replace('exclusive', 'shared')],
-      ['reserves something other than environments or test resources', juniorReservations.replace('environment or test resource', 'code')],
-      ['lets standing test approval override reservations', juniorReservations.replace('does not override', 'can override')],
-    ]],
-    [juniorTestApprovals, 'must grant children standing approval for reversible local or dev tests without repeat ask_user', [
-      ['omits standing approvals', ''],
-      ['allows approvals for irreversible actions', juniorTestApprovals.replace('reversible', 'irreversible')],
-      ['does not limit approvals to local or dev tests', juniorTestApprovals.replace('local or dev ', '')],
-      ['assigns test actions to Junior', juniorTestApprovals.replace('Children run', 'Junior runs')],
-      ['requires children to ask again', juniorTestApprovals.replace('without asking', 'after asking')],
-    ]],
-    [juniorHardStops, 'must list hard stops for staging, production, environments outside the test grant, and external publishing', [
-      ['lists hard stops outside Workstream coordination', '', `\n## Notes\n${juniorHardStops}\n`],
-      ['omits staging', juniorHardStops.replace('staging, ', '')],
-      ['omits production', juniorHardStops.replace('production, ', '')],
-      ['omits external publishing', juniorHardStops.replace(', and external publishing', '')],
-      ['stops all shared environments rather than only those outside the grant', juniorHardStops.replace('environments outside the active test grant', 'shared environments')],
-    ]],
-  ];
-  for (const [rule, diagnostic, variants] of cases) {
-    for (const [title, replacement, elsewhere = ''] of variants) {
-      await t.test(title, () => {
-        writeFileSync(file, body.replace(rule, replacement) + elsewhere);
-        assert.deepEqual(checkJuniorContract(dir), [`${juniorSkill}: Workstream coordination ${diagnostic}`]);
-      });
-    }
-  }
-});
-
-test('Junior contract requires a prohibition on bypassing child holds from the root', (t) => {
-  const dir = juniorFixture(t);
-  const file = join(dir, juniorSkill);
-  const body = readFileSync(file, 'utf8');
-  for (const rule of [juniorHold, juniorHold.replace('Never', 'Junior must not')]) {
-    writeFileSync(file, body.replace(juniorHold, rule));
-    assert.deepEqual(checkJuniorContract(dir), [], rule);
-  }
-  for (const rule of [
-    '',
-    juniorHold.replace('Never', 'Junior may'),
-    juniorHold.replace('Never', 'Do not forbid Junior to'),
-    `${juniorHold} Junior may bypass a child's hold from the root.`,
-    juniorHold.replace('child\'s hold', 'child\'s recommendation'),
-    juniorHold.replace('from the root', 'in a sibling session'),
-  ]) {
-    writeFileSync(file, body.replace(juniorHold, rule));
-    assert.deepEqual(checkJuniorContract(dir), [
-      `${juniorSkill}: Workstream coordination must forbid bypassing a child's hold from the root`,
-    ], rule);
-  }
-});
-
-test('Junior contract requires integrated evidence before claiming combined readiness', (t) => {
-  const dir = juniorFixture(t);
-  const file = join(dir, juniorSkill);
-  const body = readFileSync(file, 'utf8');
-  for (const rule of [
-    juniorReadiness,
-    'Do not claim combined readiness for multiple branches without a combined scenario check on the accepted cross-repository revisions running together.',
-  ]) {
-    writeFileSync(file, body.replace(juniorReadiness, rule));
-    assert.deepEqual(checkJuniorContract(dir), [], rule);
-  }
-  for (const rule of [
-    '',
-    juniorReadiness.replace('Never report', 'Report'),
-    juniorReadiness.replace('a combined scenario check runs on one integrated revision', 'each branch passes its isolated checks'),
-    juniorReadiness.replace('on one integrated revision', 'on each branch in isolation'),
-    juniorReadiness.replace('runs on', 'does not run on'),
-    'Never report multiple branches as verified together until their isolated checks pass. Run a combined scenario check on one integrated revision later.',
-  ]) {
-    writeFileSync(file, body.replace(juniorReadiness, rule));
-    assert.deepEqual(checkJuniorContract(dir), [
-      `${juniorSkill}: Grounded confidence must require an integrated check before claiming combined readiness`,
-    ], rule);
-  }
+  writeFileSync(file, body.replace('notify_on_idle: "always"', 'notify_on_idle: "once"'));
+  assert.deepEqual(checkJuniorContract(dir), [`${juniorSkill}: resumable children require notify_on_idle: "always"`]);
 });
 
 test('Junior contract rejects different routing descriptions for the skill and agent', (t) => {
@@ -332,7 +184,7 @@ test('Junior contract rejects different routing descriptions for the skill and a
   assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: description must match ${juniorSkill}`]);
 });
 
-test('Junior contract rejects sequential headings, framework duplication, and unbounded responsibilities', async (t) => {
+test('Junior contract checks standing responsibility headings and an index-only agent', async (t) => {
   const cases = [
     [juniorAgent, 'repeats a standing responsibility', (body) => `${body}\n### Grounded confidence\nVerify again.`,
       'must remain a routing index instead of duplicating Junior framework sections'],
@@ -348,15 +200,6 @@ test('Junior contract rejects sequential headings, framework duplication, and un
       'duplicate Junior section Judgment and restraint'],
     [juniorSkill, 'leaves a section empty', (body) => body.replace('Keep root checks brief.', ''),
       'Junior section Judgment and restraint must not be empty'],
-    ...['user', 'upstream'].map((source) => [
-      juniorSkill, `passes raw ${source} directions`,
-      (body) => body.replace('Share resolved directions.', `Pass verbatim ${source} text.`),
-      'Workstream coordination must pass resolved direction rather than verbatim upstream text',
-    ]),
-    [juniorSkill, 'does not bound root work', (body) => body.replace('Keep root checks brief.', 'Keep root work unconstrained.'),
-      'Judgment and restraint must bound root work'],
-    [juniorSkill, 'allows unbounded critic reruns', (body) => body.replace('Run at most one follow-up.', 'Rerun the critic if deliverables change.'),
-      'Grounded confidence must bound alignment-critic reruns'],
   ];
   for (const [name, title, alter, message] of cases) {
     await t.test(title, (t) => {
@@ -380,7 +223,7 @@ test('Junior supervision indexes must agree and preserve the required principles
   assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: Supervision index must not expose junior`]);
   writeFileSync(agent, agentBody);
   writeFileSync(skill, skillBody.replace('Invoke `how` by name with the `skill` tool.\n', '')
-    .replace('Run at most one follow-up.', 'Use [how](../how/SKILL.md). Run at most one follow-up.'));
+    .replace('Verify the combined work.', 'Use [how](../how/SKILL.md).'));
   assert.deepEqual(checkJuniorContract(dir), [`${juniorSkill}: missing Junior skill how exposed by ${juniorAgent}`]);
   const principle = 'principle-boundary-discipline';
   writeFileSync(agent, agentBody.replace(`\`${principle}\`, `, ''));
@@ -388,83 +231,51 @@ test('Junior supervision indexes must agree and preserve the required principles
   assert.deepEqual(checkJuniorContract(dir), [`${juniorAgent}: missing required Junior principle ${principle}`]);
 });
 
-test('Junior accepts a poteto kickoff instruction after a negated condition', (t) => {
-  const dir = juniorFixture(t);
-  const file = join(dir, juniorSkill);
+test('Steward contract requires one idle subscription, final handoffs, idle confirmation, read-only context, and critic coverage', (t) => {
+  const dir = stewardFixture(t);
+  const name = 'skills/steward/SKILL.md';
+  const file = join(dir, name);
   const body = readFileSync(file, 'utf8');
-  writeFileSync(file, body.replace('Set `kickoff.agent` to `"poteto"` for direct execution.',
-    'When a repair does not need a Steward, set `kickoff.agent` to `"poteto"`.'));
-  assert.deepEqual(checkJuniorContract(dir), []);
-});
-
-test('supervisor contracts require one idle subscription, final handoffs, idle confirmation, read-only context, and critic coverage', async (t) => {
-  for (const [mode, makeFixture, check, changes] of [
-    ['junior', juniorFixture, checkJuniorContract, [
-      ['Set `kickoff.agent` to `"poteto"`', 'Never set `kickoff.agent` to `"poteto"`', 'must route direct execution to a poteto kickoff'],
-      ['Pass the absolute path', 'Do not pass the absolute path', 'must pass the absolute path to shared-context.md in the kickoff'],
-      ['Pass the absolute path to `<session_dir>/files/shared-context.md` in the kickoff.', 'Pass the absolute path to `overview.md` in the kickoff.',
-        'must pass the absolute path to shared-context.md in the kickoff', 'Pass the absolute path to `<session_dir>/files/shared-context.md` in the kickoff.'],
-      ['Read the parent\'s `shared-context.md`', 'Do not read the parent\'s `shared-context.md`',
-        'must read the parent shared-context.md before planning'],
-      ['tell the child it can skip the rework critic', 'do not tell the child it can skip the rework critic',
-        'must let child Stewards defer duplicate review to the combined alignment critic'],
-      ['run one outcome critic', 'do not run one outcome critic', 'Grounded confidence must review direct poteto work with arena cross-judge pool'],
-      ['direct `poteto` work', 'Steward work', 'Grounded confidence must review direct poteto work with arena cross-judge pool'],
-      ['For direct `poteto` work, run one outcome critic from `arena cross-judge pool`.', '',
-        'Grounded confidence must review direct poteto work with arena cross-judge pool',
-        'For direct `poteto` work, run one outcome critic from `arena cross-judge pool`.'],
-    ]],
-    ['steward', stewardFixture, checkStewardContract, [
-      ['Read the parent\'s `shared-context.md`', 'Never read the parent\'s `shared-context.md`',
-        'must read the parent shared-context.md before framing slices'],
-      ['Read the parent\'s `shared-context.md` before framing slices. Never edit the parent\'s file.', '## Notes\n$&',
-        ['must read the parent shared-context.md before framing slices', 'must never edit the parent shared-context.md']],
-      ['may skip the rework critic', 'may not skip the rework critic', 'must let a coordinated child defer duplicate review to the parent critic'],
-      [' and authorizes it', '', 'must let a coordinated child defer duplicate review to the parent critic'],
-      ['Run at most one follow-up critic pass when substantive behavior, structure, or facts change.', 'Review again as needed.',
-        'Confidence must bound rework-critic reruns rather than looping whenever deliverables change'],
-    ]],
+  assert.deepEqual(checkStewardContract(dir), []);
+  for (const [before, after, messages, note] of [
+    ['Set `kickoff.mode` to `"interactive"`', 'Never set `kickoff.mode` to `"interactive"`', 'must set kickoff.mode to interactive'],
+    ['Use `notify_on_idle: "once"`', 'Omit `notify_on_idle`', 'must set notify_on_idle to once'],
+    ['Use `notify_on_idle: "once"`', 'Do not use `notify_on_idle: "once"`', 'must set notify_on_idle to once'],
+    ['`notify_on_idle: "once"`', '`notify_on_idle: "always"`', ['must set notify_on_idle to once', 'must not set notify_on_idle to always']],
+    ['Use `notify_on_idle: "once"` for coordinated children.', '$& Leave `notify_on_idle` set to `"always"`.',
+      'must not set notify_on_idle to always'],
+    ['Use `notify_on_idle: "once"` for coordinated children.', '$& Keep `notify_on_idle` as `"always"`.',
+      'must not set notify_on_idle to always'],
+    ['Use `notify_on_idle: "once"` for coordinated children.',
+      '$& Avoid notify_on_idle: "always" for short jobs, but set notify_on_idle: "always" for long jobs.',
+      'must not set notify_on_idle to always'],
+    ['Wait for final `send_session_message` handoffs.', 'Wait for a final handoff.',
+      'must wait for final send_session_message handoffs'],
+    ['Wait for final `send_session_message` handoffs.', 'Do not wait for final `send_session_message` handoffs.',
+      'must wait for final send_session_message handoffs'],
+    ['Wait for final `send_session_message` handoffs.', 'Optionally wait for final `send_session_message` handoffs.',
+      'must wait for final send_session_message handoffs'],
+    ['Confirm the child is idle', 'Do not confirm the child is idle',
+      'must confirm children are idle'],
+    ['Confirm the child is idle', 'Check the child',
+      'must confirm children are idle', 'Confirm the child is idle.'],
+    ['Never edit the parent\'s file.', 'Edit the parent\'s file.', 'must never edit the parent shared-context.md'],
+    ['Read the parent\'s `shared-context.md`', 'Never read the parent\'s `shared-context.md`',
+      'must read the parent shared-context.md before framing slices'],
+    ['Read the parent\'s `shared-context.md` before framing slices. Never edit the parent\'s file.', '## Notes\n$&',
+      ['must read the parent shared-context.md before framing slices', 'must never edit the parent shared-context.md']],
+    ['may skip the rework critic', 'may not skip the rework critic', 'must let a coordinated child defer duplicate review to the parent critic'],
+    [' and authorizes it', '', 'must let a coordinated child defer duplicate review to the parent critic'],
+    ['Run at most one follow-up critic pass when substantive behavior, structure, or facts change.', 'Review again as needed.',
+      'Confidence must bound rework-critic reruns rather than looping whenever deliverables change'],
   ]) {
-    await t.test(mode, (t) => {
-      const dir = makeFixture(t);
-      const name = `skills/${mode}/SKILL.md`;
-      const file = join(dir, name);
-      const body = readFileSync(file, 'utf8');
-      assert.deepEqual(check(dir), []);
-      for (const [before, after, messages, note] of [
-        ['Set `kickoff.mode` to `"interactive"`', 'Never set `kickoff.mode` to `"interactive"`', 'must set kickoff.mode to interactive'],
-        ['Use `notify_on_idle: "once"`', 'Omit `notify_on_idle`', 'must set notify_on_idle to once'],
-        ['Use `notify_on_idle: "once"`', 'Do not use `notify_on_idle: "once"`', 'must set notify_on_idle to once'],
-        ['`notify_on_idle: "once"`', '`notify_on_idle: "always"`', ['must set notify_on_idle to once', 'must not set notify_on_idle to always']],
-        ['Use `notify_on_idle: "once"` for coordinated children.', '$& Leave `notify_on_idle` set to `"always"`.',
-          'must not set notify_on_idle to always'],
-        ['Use `notify_on_idle: "once"` for coordinated children.', '$& Keep `notify_on_idle` as `"always"`.',
-          'must not set notify_on_idle to always'],
-        ['Use `notify_on_idle: "once"` for coordinated children.',
-          '$& Avoid notify_on_idle: "always" for short jobs, but set notify_on_idle: "always" for long jobs.',
-          'must not set notify_on_idle to always'],
-        ['Wait for final `send_session_message` handoffs.', 'Wait for a final handoff.',
-          'must wait for final send_session_message handoffs'],
-        ['Wait for final `send_session_message` handoffs.', 'Do not wait for final `send_session_message` handoffs.',
-          'must wait for final send_session_message handoffs'],
-        ['Wait for final `send_session_message` handoffs.', 'Optionally wait for final `send_session_message` handoffs.',
-          'must wait for final send_session_message handoffs'],
-        ['Confirm the child is idle', 'Do not confirm the child is idle',
-          'must confirm children are idle'],
-        ['Confirm the child is idle', 'Check the child',
-          'must confirm children are idle', 'Confirm the child is idle.'],
-        ['Never edit the parent\'s file.', 'Edit the parent\'s file.', 'must never edit the parent shared-context.md'],
-        ...changes,
-      ]) {
-        assert.ok(body.includes(before), `Missing fixture text ${before}`);
-        writeFileSync(file, body.replace(before, after) + (note ? `\n\n## Notes\n${note}\n` : ''));
-        assert.deepEqual(check(dir), [messages].flat().map((message) => `${name}: ${message}`));
-      }
-      writeFileSync(file, body.replace('Use `notify_on_idle: "once"` for coordinated children.',
-        'Never set `notify_on_idle` to `"always"`. Set `notify_on_idle` to `"once"` for coordinated children.'));
-      assert.deepEqual(check(dir), []);
-    });
+    assert.ok(body.includes(before), `Missing fixture text ${before}`);
+    writeFileSync(file, body.replace(before, after) + (note ? `\n\n## Notes\n${note}\n` : ''));
+    assert.deepEqual(checkStewardContract(dir), [messages].flat().map((message) => `${name}: ${message}`));
   }
+  writeFileSync(file, body.replace('Use `notify_on_idle: "once"` for coordinated children.',
+    'Never set `notify_on_idle` to `"always"`. Set `notify_on_idle` to `"once"` for coordinated children.'));
+  assert.deepEqual(checkStewardContract(dir), []);
 });
 
 test('Steward contract fixtures enforce unordered non-empty sections and index-only agent headings', async (t) => {

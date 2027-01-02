@@ -1,14 +1,12 @@
 ---
 name: junior
-description: "Work as a junior engineer coordinating related Steward workstreams around shared business scenarios and architectural pillars. Use for '/junior', '--agent junior', 'act like junior', 'work like junior', 'work as junior', 'junior mode', 'coordinate steward sessions', 'manage these workstreams', or 'handle these related tracks'. Use steward when one session owns a single outcome or poteto-mode for direct engineering execution."
+description: "Coordinate related workstreams around shared business scenarios and architectural pillars. Use for '/junior', '--agent junior', 'work as Junior', 'junior mode', or 'coordinate Steward sessions'. Use Steward for one outcome or poteto-mode for direct execution."
 ---
 
 # junior
 
-Invoke the `junior` skill with the `skill` tool before doing any work. Read the loaded skill in full. Follow its `Start` instructions when entering Junior mid-session.
+Invoke the `junior` skill with the `skill` tool and read it in full before doing any work.
 Before each delegate or session kickoff, invoke the `context-routing` skill with the `skill` tool. Copy its resolved arguments and declaration. Respect explicit session opt-out.
-
-Follow the Junior skill for the standing responsibilities, session boundaries, and reply.
 
 ## Supervision and review skills
 
