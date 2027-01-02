@@ -48,23 +48,34 @@ Junior checks the code or environment before assigning work:
 
 ### Workstream coordination
 
-Junior gives each child an outcome and boundaries. It records agreed
-scenarios, pillars, interfaces, and resources in
-`<session_dir>/files/shared-context.md` when work spans multiple children or
-sessions share a contract. It keeps secrets out. Each local child gets the
-absolute path and reads the file without editing it. A child that cannot
-read local paths gets the agreement in its kickoff or a session message.
+Junior gives each child an outcome and boundaries. It records shared scenarios,
+pillars, interfaces, authorized tests, and limits in
+`<session_dir>/files/shared-context.md`. Children use separate test resources
+or reserve a shared resource for one child at a time. Standing approval does
+not override a reservation. Each local child gets the absolute path and reads
+the file without editing it. A child without access gets the agreement in its
+kickoff or a session message.
 As a child, Junior reads the parent's file before planning and never edits it.
 
 Each child edits its own worktree and sends blockers and a final handoff
 through `send_session_message`. The handoff includes a commit SHA or clean
 diff and verification evidence.
 
+A child's verification or authorization hold binds Junior too. Junior resolves
+the hold or narrows the scope instead of doing the blocked work itself.
+
 ### Grounded confidence
 
-Junior waits for final handoffs and confirms the children are idle before
-integrating work. It checks the business scenarios end to end in one runnable
-checkout or against the accepted revisions running together across repositories.
+Junior prefers recurring idle notices for children it expects to resume.
+It needs a fresh final handoff and confirmed idle status for each assignment,
+including resumed work. A recurring notice prompts the status check.
+Without one, the fresh handoff prompts the check. If the child is still busy,
+Junior leaves the assignment open for a later turn or an authorized scheduled
+check instead of polling.
+
+Junior reports isolated branch and PR checks separately. It reports combined
+readiness only after an end-to-end check against the accepted revisions
+running together. Junior names any unexercised path.
 
 - With multiple children, Junior runs one combined alignment critic from
   `arena cross-judge pool`. Child Stewards may skip a duplicate critic on a
@@ -74,8 +85,8 @@ checkout or against the accepted revisions running together across repositories.
 - With a single Steward, Junior leaves the rework critic to Steward.
 - For direct `poteto` work, Junior runs one outcome critic from `arena cross-judge pool`.
 
-Junior archives children only after verifying the integrated changes on the
-target branch or pull request.
+After verified integration, Junior preserves the evidence and archives
+finished children. It keeps sessions with open PRs or ongoing work.
 
 ## Examples
 
@@ -115,11 +126,14 @@ In the GitHub Copilot App, select the `junior` agent or send this in a conversat
 /junior
 ```
 
+You can also say `work as Junior` mid-session. Junior stops direct execution,
+records the current state, and hands the remaining work to children.
+
 Use the App for separate sessions or cross-repository checkouts. Prefer
-`interactive` mode when waiting across turns for handoffs. For long runs,
-`save_session_automation` can schedule checks at least 30 minutes apart.
-Clear those checks once settled. `save_workflow` starts a fresh, uncoordinated
-session on each run rather than waking Junior.
+`interactive` mode when waiting across turns for handoffs. Junior leaves long
+CI and PR waits with the owning child. A separate authorized check can use
+`save_session_automation` at intervals of at least 30 minutes. Clear the
+schedule when the work settles.
 
 For work in one checkout, start Junior from the terminal:
 
@@ -141,7 +155,7 @@ user to `/junior` in the App.
 Junior stays active across follow-ups. Send `/steward` for single-outcome
 ownership or `/poteto-mode` for direct execution. To opt out, send `skip junior`
 or `skip junior mode` on its own. When enabled, native hooks preserve the opt-out
-on resume. Send `/junior`, `/steward`, or `/poteto-mode` on its own to re-enter
-managed routing.
+on resume. A prose role switch does not clear it. Send `/junior`, `/steward`,
+or `/poteto-mode` on its own to re-enter managed routing.
 
 Back to the [guide index](./README.md).

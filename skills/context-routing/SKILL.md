@@ -8,7 +8,7 @@ description: Resolve pstack delegate context from persistent policy, explicit wo
 Run this contract before each pstack-managed delegate, including direct workflow invocations.
 Do not ask the user to request a larger window.
 If the session opted out with the whole command `skip poteto mode`, `skip steward`, `skip steward mode`, `skip junior`, or `skip junior mode`, leave launches unmanaged and their arguments unchanged.
-The whole command `/poteto-mode`, `/steward`, or `/junior` re-enters managed routing.
+Only the whole command `/poteto-mode`, `/steward`, or `/junior` re-enters managed routing. A prose request can switch roles without clearing the opt-out.
 Native hooks persist opt-out on same-session resume.
 With hooks disabled, these commands do not update the native marker. Follow the conversational opt-out, but do not claim durable tracking.
 

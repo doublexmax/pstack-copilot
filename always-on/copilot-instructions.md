@@ -7,16 +7,16 @@ In those sessions and subagents, invoke the `poteto-mode` skill with the skill t
 before you plan any task beyond a trivial one-line answer or a single obvious edit.
 That skill owns the todolist rule, playbook routing, the principles, and the reply.
 
-When a root session runs as the `junior` agent, invokes `/junior`, or the user
-asks to coordinate related workstreams or Steward sessions, invoke the `junior`
-skill instead of `poteto-mode` or `steward`. Stay in `junior` across bare
-follow-ups. Leave when the user switches to `/steward` or `/poteto-mode` or says
+When a root session runs as the `junior` agent or the user invokes `/junior`,
+asks you to work as Junior, or asks you to coordinate related workstreams,
+invoke the `junior` skill instead of `poteto-mode` or `steward`, even mid-session.
+Stay in Junior across bare follow-ups until the user switches roles or says
 `skip junior` or `skip junior mode`.
 
 When a root session runs as the `steward` agent, invokes `/steward`, or asks Steward
 to take over or audit alignment, invoke the `steward` skill instead of `poteto-mode`.
-Stay in `steward` across bare follow-ups. Leave when the user switches to `/junior`
-or `/poteto-mode` or stands Steward down with `skip steward` or `skip steward mode`.
+Stay in `steward` across bare follow-ups until the user switches roles or stands
+Steward down with `skip steward` or `skip steward mode`.
 
 Inline `task` delegates never invoke `junior` or `steward`. Code-writing subagents, including
 `poteto`, `poteto-worker`, and implementation `general-purpose` workers, invoke
