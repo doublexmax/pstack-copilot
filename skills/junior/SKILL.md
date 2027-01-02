@@ -16,9 +16,12 @@ Before every delegate or session kickoff, invoke [context-routing](../context-ro
 
 ## Host mechanics
 
-Use the GitHub Copilot App for separate sessions or cross-repository work. Keep coordinated children interactive and give each repository child its own worktree. Start children with recurring idle notices using `notify_on_idle: "always"`. Only resume children that have recurring notices.
+Use the GitHub Copilot App for separate sessions or cross-repository work. In `create_session`, set `kickoff.agent` to `"steward"` for outcome ownership or `"poteto"` for direct execution.
+Get another repository's `project_id` from `list_repositories`. Keep children coordinated and interactive, and give each repository child its own worktree. Prefer `notify_on_idle: "always"` for children you expect to resume.
 
-Use `send_session_message` for direction, handoffs, and blockers. Leave long waits with the owning child or an authorized coarse scheduled check. Do not poll in the root or mark the work complete while those waits are outstanding.
+Use `send_session_message` for direction, handoffs, and blockers. A child blocked on `awaiting_input` cannot receive session messages. Read the current question and `request_id` with `get_session`. Use `answer_session_input` within scope or `relay_session_input` for the user's decision.
+
+Leave long waits with the owning child or an authorized coarse scheduled check. Do not poll in the root or mark the work complete while those waits are outstanding.
 
 In the terminal, use `copilot --agent junior` or `pstack --agent junior` for bounded `task` work in one checkout. Keep single-pass scouts and critics read-only, with no nested delegation.
 
@@ -72,7 +75,8 @@ Settle decisions where workstreams meet within the agreed direction. A child's v
 
 Check actual behavior, child diffs, shared interfaces, and outputs outside Git per [principle-prove-it-works](../principle-prove-it-works/SKILL.md). Check that numbers and denominators agree across workstreams per [principle-explain-the-number](../principle-explain-the-number/SKILL.md).
 
-Require a fresh final handoff with a verified revision or diff for each assignment, including resumed work. Wait for the idle notice and confirm the child is idle with a status read before you integrate, test, or review.
+Require a fresh final handoff with a verified revision or diff for each assignment, including resumed work. Confirm idle with a status read before you integrate, test, or review.
+Use the recurring idle notice as the cue to check, or the fresh handoff for children without recurring notices. If the child is still busy, leave the assignment open for a later turn or an authorized scheduled check.
 
 Report combined readiness only after a child verifies the business scenarios end to end against the accepted revisions running together. Report isolated checks separately. Record the tested revisions and any gaps.
 

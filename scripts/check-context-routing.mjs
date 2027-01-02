@@ -262,10 +262,6 @@ export function checkJuniorContract(root) {
   if (errors.length) return errors;
   const [instructions, skill, agent] = paths.map((path) => readContractBody(root, path));
   const skillSections = h2Sections(skill);
-  const host = skillSections.find(({ heading }) => heading === 'Host mechanics')?.body ?? '';
-  if (!host.includes('`notify_on_idle: "always"`')) {
-    errors.push(`${skillPath}: resumable children require notify_on_idle: "always"`);
-  }
   if (!prescribes(instructions, /\binvoke the\s+`junior`\s+skill\b/i)) {
     errors.push(`${instructionsPath}: missing mode routing reference junior`);
   }

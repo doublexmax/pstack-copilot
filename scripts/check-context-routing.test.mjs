@@ -110,9 +110,6 @@ function juniorFixture(t) {
   writeFileSync(join(dir, juniorInstructions), 'Invoke the `junior` skill for workstream coordination.\n');
   writeFileSync(join(dir, juniorSkill), [
     juniorFrontmatter,
-    '## Host mechanics',
-    'Use `notify_on_idle: "always"` for coordinated children.',
-    '',
     '## Supervision skills and principles',
     'Invoke `how` by name with the `skill` tool.',
     `Read ${principles}.`,
@@ -166,14 +163,6 @@ test('Junior contract requires its files and an always-on skill invocation', (t)
   }
   writeFileSync(join(dir, juniorInstructions), 'Invoke the `steward` skill instead of `junior`.\n');
   assert.deepEqual(checkJuniorContract(dir), [`${juniorInstructions}: missing mode routing reference junior`]);
-});
-
-test('Junior contract rejects a one-time idle subscription', (t) => {
-  const dir = juniorFixture(t);
-  const file = join(dir, juniorSkill);
-  const body = readFileSync(file, 'utf8');
-  writeFileSync(file, body.replace('notify_on_idle: "always"', 'notify_on_idle: "once"'));
-  assert.deepEqual(checkJuniorContract(dir), [`${juniorSkill}: resumable children require notify_on_idle: "always"`]);
 });
 
 test('Junior contract rejects different routing descriptions for the skill and agent', (t) => {

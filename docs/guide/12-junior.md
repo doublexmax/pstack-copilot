@@ -66,9 +66,12 @@ the hold or narrows the scope instead of doing the blocked work itself.
 
 ### Grounded confidence
 
-App children have recurring idle notices. Junior needs a fresh handoff and
-confirmed idle status for each assignment, including resumed work. Junior
-waits for the notice instead of polling.
+Junior prefers recurring idle notices for children it expects to resume.
+It needs a fresh final handoff and confirmed idle status for each assignment,
+including resumed work. A recurring notice prompts the status check.
+Without one, the fresh handoff prompts the check. If the child is still busy,
+Junior leaves the assignment open for a later turn or an authorized scheduled
+check instead of polling.
 
 Junior reports isolated branch and PR checks separately. It reports combined
 readiness only after an end-to-end check against the accepted revisions
