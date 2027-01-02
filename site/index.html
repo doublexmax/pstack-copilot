@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>pstack for GitHub Copilot | Multi-agent engineering workflows</title>
-  <meta name="description" content="Shape a feature with GitHub Copilot, then hand it to a team of agents with consistent supervision and alignment around your intended outcome.">
+  <meta name="description" content="Coordinate production workstreams with GitHub Copilot. Keep each workstream aligned with your goal and verify that the changes work together.">
   <meta name="google-site-verification" content="X00SCREtqxwvSwsGG0A3Md6jXMQNGUW6aII2g-MXhT0" />
   <link rel="canonical" href="https://doublexmax.github.io/pstack-copilot/">
   <link rel="stylesheet" href="style.css">
@@ -14,15 +14,17 @@
     <header>
       <p class="eyebrow">Open-source skills and agents</p>
       <h1>pstack for GitHub Copilot</h1>
-      <p class="intro">Work with GitHub Copilot to shape a feature, then hand it to
-        a team of agents to build and verify. This port adds
-        <a href="#double">consistent supervision</a> and
-        <a href="#steward">outcome alignment</a> to keep the work on track.</p>
+      <p class="intro">Use GitHub Copilot to build and verify changes that span
+        production workstreams. This port adds
+        <a href="#junior">workstream coordination</a>,
+        <a href="#steward">outcome alignment</a>, and
+        <a href="#double">consistent supervision</a>.</p>
       <nav aria-label="Project links">
         <a href="https://github.com/doublexmax/pstack-copilot">View the repository</a>
         <a href="#workflows">How it works</a>
-        <a href="#double">Supervision</a>
+        <a href="#junior">Coordination</a>
         <a href="#steward">Alignment</a>
+        <a href="#double">Supervision</a>
         <a href="#install">Install pstack</a>
         <a href="guide/">Read the guide</a>
       </nav>
@@ -31,21 +33,47 @@
     <section aria-labelledby="workflows">
       <p class="eyebrow">Adapted from upstream pstack</p>
       <h2 id="workflows">From idea to verified work</h2>
-      <p>First, talk through the feature with Copilot. Agree on who it is for,
-        what it should do, what is out of scope, and how to check the result.</p>
-      <p>Then hand the conversation to <code>/steward</code>. Steward keeps the
-        outcome in view and directs <code>poteto-worker</code> subagents and
-        <code>poteto-mode</code> sessions to build and verify the work.</p>
-      <p>You stay focused on the decisions that matter while the team works through
-        the details. Steward checks the combined result against your goal, so
-        verified code is less likely to solve the wrong problem.</p>
-      <p>For a single bounded task, you can also use <code>/poteto-mode</code>
-        directly. Its playbooks cover investigation, bug fixes, features, review,
-        performance, and longer runs.</p>
+      <p>For one bounded task, use <code>/poteto-mode</code> to build and verify
+        the change. A <code>poteto-worker</code> follows the same playbooks when
+        it takes part of a larger change.</p>
+      <p>When one session can own an outcome, hand the brief to <code>/steward</code>.
+        Steward directs the workers and checks their deliverables against your goal.</p>
+      <p>When production work spans related workstreams, give <code>/junior</code>
+        the business scenarios and architectural pillars they must share.
+        Junior coordinates the owners and checks the combined result against your goal.</p>
       <p>pstack Copilot is an independent port of
         <a href="https://github.com/cursor/plugins/tree/main/pstack">pstack for Cursor</a>
         by <a href="https://github.com/poteto">poteto</a>.
         It is MIT-licensed and adapted to Copilot, not a mirror of the Cursor plugin.</p>
+    </section>
+
+    <section aria-labelledby="junior">
+      <p class="eyebrow">Custom addition to this port</p>
+      <h2 id="junior">Workstream coordination</h2>
+      <p>Two green PRs can still break production when they ship together.
+        A producer can change its payload while the consumer still passes tests
+        against the old one.</p>
+      <p><code>/junior</code> checks current behavior before starting sessions.
+        When tracks need separate owners, Junior gives each Steward a worktree.
+        It records shared scenarios, interfaces, and test-resource reservations
+        in <code>shared-context.md</code>, and stops at the boundaries you authorize.</p>
+      <p>Junior reviews the changes together to catch mismatches between branches.
+        Before calling them ready, it checks that the integrated changes satisfy
+        your business scenarios.</p>
+      <p><a href="https://github.com/doublexmax/pstack-copilot/blob/main/README.md#junior-coordinator">Read how coordination works in the README</a>
+        or follow the <a href="guide/12-junior/">Junior guide</a>.</p>
+    </section>
+
+    <section aria-labelledby="steward">
+      <p class="eyebrow">Custom addition to this port</p>
+      <h2 id="steward">Outcome alignment</h2>
+      <p>Steward owns one outcome in a single session. It works above
+        <code>/poteto-mode</code>, the core engineering layer. It gathers context,
+        flags missing information or capability limits, and
+        directs bounded pieces of work across repository and non-repository deliverables.</p>
+      <p>It checks the deliverables against the outcome you agreed on, rather than
+        relying only on the workers' reports.</p>
+      <p><a href="https://github.com/doublexmax/pstack-copilot/blob/main/README.md#steward-supervisor">Read how outcome alignment works in the README</a>.</p>
     </section>
 
     <section aria-labelledby="double">
@@ -56,20 +84,6 @@
         state and session artifacts, and messages the worker only when primary
         evidence refutes a claim. It never writes the worker's code or prescribes fixes.</p>
       <p><a href="https://github.com/doublexmax/pstack-copilot/blob/main/README.md#double-supervisor">Read how independent supervision works in the README</a>.</p>
-    </section>
-
-    <section aria-labelledby="steward">
-      <p class="eyebrow">Custom addition to this port</p>
-      <h2 id="steward">Outcome alignment</h2>
-      <p>Steward works above <code>/poteto-mode</code>, the core engineering layer.
-        It gathers context, flags missing information or capability limits, and
-        directs bounded pieces of work across repository and non-repository deliverables.</p>
-      <p>It checks the deliverables against the outcome you agreed on, rather than
-        relying only on the workers' reports.</p>
-      <p><a href="https://github.com/doublexmax/pstack-copilot/blob/main/README.md#steward-supervisor">Read how outcome alignment works in the README</a>.</p>
-      <p>When workstreams share architectural direction, <code>/junior</code> checks
-        what is true now and coordinates Steward sessions when the work needs separate owners.
-        <a href="https://github.com/doublexmax/pstack-copilot/blob/main/README.md#junior-coordinator">Read when to use cross-session coordination</a>.</p>
     </section>
 
     <section aria-labelledby="install">
@@ -96,16 +110,24 @@ node ~/.copilot/pstack/scripts/install-always-on.mjs</code></pre>
       <h2 id="guide">The pstack guide</h2>
       <p><a href="guide/">Read the full guide</a> or jump to a chapter:</p>
       <ul>
+        <li><a href="guide/12-junior/">Coordinate workstreams with Junior</a></li>
+        <li><a href="guide/11-steward/">Hand off an outcome to Steward</a></li>
         <li><a href="guide/01-setup/">Set up pstack</a></li>
         <li><a href="guide/02-poteto-mode/">Route work through poteto-mode</a></li>
-        <li><a href="guide/11-steward/">Hand off an outcome to Steward</a></li>
-        <li><a href="guide/12-junior/">Coordinate workstreams with Junior</a></li>
       </ul>
     </section>
 
     <section aria-labelledby="examples">
       <h2 id="examples">Try the workflow</h2>
-      <p>Start a conversation in Copilot and work out the feature together:</p>
+      <h3>Coordinate production workstreams</h3>
+      <p>In the GitHub Copilot App, give Junior the behavior the two tracks must share:</p>
+      <pre><code>/junior Coordinate a discrepancy evaluator and a dry-run ticket publisher in this repo.
+Only actionable discrepancies should produce ticket previews.
+The evaluator owns that decision and emits valid JSON. The publisher reads the JSON and previews only actionable rows.
+Reserve separate dev test slots. Do not write live tickets or change staging or production.
+Verify both tracks together with rows that should produce previews and rows that should not.</code></pre>
+      <h3>Hand off one outcome</h3>
+      <p>When a single session can own the outcome, work out the scope with Copilot first:</p>
       <pre><code>Help me plan saved filters for the support dashboard.
 Ask what users need, what should be in scope, and how we should verify it.
 Don't implement anything yet.</code></pre>

@@ -1,46 +1,47 @@
 # pstack for GitHub Copilot
 
-pstack brings multi-agent workflows, engineering playbooks, and consistent
-supervision and alignment to GitHub Copilot. use it to verify a bounded
-engineering change or hand an entire outcome to an orchestrator that directs its
-own worker team.
+pstack helps you coordinate production workstreams around business scenarios and
+architectural pillars with `/junior`. use `/steward` to give one session ownership
+of an outcome, or `/poteto-mode` to build and verify a bounded engineering task.
 
 [Project overview and quick start](https://doublexmax.github.io/pstack-copilot/)
 | [Full guide](./docs/guide/README.md)
-| [Steward guide](./docs/guide/11-steward.md)
 | [Junior guide](./docs/guide/12-junior.md)
+| [Steward guide](./docs/guide/11-steward.md)
 
 A port of [pstack](https://github.com/cursor/plugins/tree/main/pstack) by
 [poteto](https://x.com/poteto) for GitHub Copilot.
 55 skills, 23 playbooks, 24 principles, and 6 agents. MIT, same license as upstream.
 
-This port replaces the upstream installation, scheduling, and stacking tools
-with Copilot equivalents. It adds [steward](#steward-supervisor),
-[junior](#junior-coordinator), and [double](#double-supervisor), created by
-[@doublexmax](https://github.com/doublexmax) for `pstack-copilot`. See
+this port replaces the upstream installation, scheduling, and stacking tools
+with Copilot equivalents. it adds [junior](#junior-coordinator),
+[steward](#steward-supervisor), and [double](#double-supervisor), created by
+[@doublexmax](https://github.com/doublexmax) for `pstack-copilot`. see
 [what changed from upstream](#what-changed-from-upstream).
 
-there's a growing sense that ai writes too much slop code. throughput without
-quality just ships twenty slop diffs faster. if you want to scale agents, each
-worker has to go deep first, and an owner above the workers has to hold the
-outcome.
+throughput alone ships slop faster. even two clean PRs can break production
+where their changes meet. a producer can change what it sends while the
+consumer still passes tests against the old payload.
 
-**`poteto-mode` is the core.** before you can trust a team of agents, one agent
-has to build and verify cleanly. [`/poteto-mode`](./skills/poteto-mode/SKILL.md)
-gives every engineering task 23 playbooks, 24 principles, multi-model review
-panels, and verification against the real artifact. every
-[`poteto-worker`](./agents/poteto-worker.agent.md) runs that same contract on
-its slice, so parallelism scales rigor instead of slop.
+**`junior` is the key layer for production code.** give
+[`/junior`](./skills/junior/SKILL.md) your business scenarios and architectural
+pillars instead of a step-by-step plan. junior checks what already works before
+assigning anything. when separate `steward` worktrees are needed, it records
+their interface contracts and test-slot reservations in `shared-context.md`.
+junior reviews the changes together and checks the integrated scenarios before
+it calls the branches ready.
 
-**`steward` is the everyday outcome owner above `poteto-mode`.**
-Give [`/steward`](./skills/steward/SKILL.md) a goal that one session can own.
-Steward gathers context, flags missing inputs or tool limits, and directs
-`poteto-worker` subagents and `poteto-mode` sessions. It checks code and other
-deliverables against the outcome you agreed on.
+**`steward` owns a single workstream outcome.** give
+[`/steward`](./skills/steward/SKILL.md) a goal that one session can own. steward
+gathers context, flags missing inputs or tool limits, and directs
+`poteto-worker` slices and `poteto-mode` sessions. it checks the deliverables
+against the outcome you agreed on.
 
-**[`/junior`](./skills/junior/SKILL.md) is opt-in.** Use it to coordinate
-related Steward workstreams. Junior checks current state against your shared
-business scenarios and architectural pillars before assigning work.
+**`poteto-mode` is the execution core.**
+[`/poteto-mode`](./skills/poteto-mode/SKILL.md) brings 23 playbooks, 24 principles,
+and multi-model review panels to engineering tasks. every
+[`poteto-worker`](./agents/poteto-worker.agent.md) verifies its slice against the
+real artifact.
 
 **`double` checks claims against real artifacts.** run
 [`/double`](./skills/double/SKILL.md) inside a worker session, or let steward
@@ -94,16 +95,16 @@ uninstall options and the [setup guide](./docs/guide/01-setup.md) to check path 
 run [`/setup-pstack`](./skills/setup-pstack/SKILL.md) to choose your models. then
 work at the layer your problem calls for:
 
-- **work above `poteto-mode` with [`/steward`](#steward-supervisor) or `copilot --agent steward`.**
-  use steward when you want an outcome owner to clarify open scope, surface
-  missing context early, and coordinate `poteto-worker` subagents and
-  `poteto-mode` sessions across repository and non-repository deliverables.
+- **coordinate workstreams with [`/junior`](#junior-coordinator) or `copilot --agent junior`.**
+  give junior the production scenarios and architectural pillars that related
+  workstreams must share. use the GitHub Copilot App for separate sessions.
+- **hand off one outcome with [`/steward`](#steward-supervisor) or `copilot --agent steward`.**
+  use steward when one session can clarify scope, direct the workers, and check
+  the result against your goal.
 - **drive the `poteto-mode` core directly.** describe one bounded engineering
   task, such as a bug fix, refactor, or scoped feature. `poteto-mode` is already
   on after the always-on install, or type `/poteto-mode` explicitly if you
   skipped that step.
-- **opt in to [`/junior`](#junior-coordinator).** Use Junior when related
-  workstreams share architectural direction or need separate Stewards.
 
 delegate context defaults to `always_long`. managed launches require long-context
 support for the selected model and tool, and block aliases or unproven support.
@@ -112,21 +113,100 @@ without rewriting model or effort choices. existing personal policy choices take
 capability and workload declarations are agent assertions, not independent proof. see
 [the setup guide](./docs/guide/01-setup.md#configure-delegated-context).
 
-new here? start with the [Steward guide](./docs/guide/11-steward.md) for
-outcome-level orchestration, or walk through the [full pstack guide](./docs/guide/README.md)
-from setup and prompting through verification and overnight runs. out of the box
-pstack splits work by model strength. precisely specified code goes to sol, fast
+the [Junior guide](./docs/guide/12-junior.md) covers workstream coordination.
+the [Steward guide](./docs/guide/11-steward.md) covers single-outcome ownership.
+the [full pstack guide](./docs/guide/README.md) walks through setup, prompting,
+verification, and overnight runs. out of the box, pstack splits work by model
+strength. precisely specified code goes to sol, fast
 mechanical code goes to grok, and prose and judgment go to gemini, with a
 four-vendor default panel of gemini, sol, grok, and opus. [`/setup-pstack`](./skills/setup-pstack/SKILL.md)
 changes any of it.
+
+## junior coordinator
+
+[junior](./agents/junior.agent.md) is a custom addition by
+[@doublexmax](https://github.com/doublexmax) for `pstack-copilot`. it is not
+available in upstream [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack).
+
+### run junior
+
+in the GitHub Copilot App, send `/junior` or select the `junior` agent for
+separate worktree sessions, cross-repository checkouts, and a shared
+`shared-context.md` contract. for one checkout, use `copilot --agent junior`
+or `pstack --agent junior` to check current state and delegate bounded tasks.
+
+switch to `/steward` when one session can own the outcome or `/poteto-mode`
+for direct execution. send `skip junior` or `skip junior mode` to stand down.
+
+### how junior coordinates production workstreams
+
+- **direction and fundamentals.** describe the user scenarios, the architectural
+  pillars that protect them, and where the work must stop. junior keeps your
+  brief, its decisions, and the evidence in `overview.md` outside the worktree.
+- **judgment and restraint.** junior checks the code and environment before
+  assigning work. if the scenarios already pass, it reports the evidence without
+  starting a session. one bounded fix goes to `poteto-mode`. one outcome that
+  needs a single owner goes to `steward`.
+- **workstream coordination.** junior starts separate `steward` worktrees only
+  when related tracks need different owners. it records the agreed scenarios,
+  architectural pillars, interface schemas, and exclusive test-resource
+  reservations in `shared-context.md`. junior resolves questions where the
+  workstreams meet within the agreed direction, so you do not have to relay
+  decisions between sessions. junior stops at the Git, PR, shared-environment,
+  or external-publishing boundary you authorize.
+- **grounded confidence.** when multiple stewards coordinate, junior uses one
+  combined alignment critic from the `arena cross-judge pool`. it prefers a
+  model vendor other than its own and the child stewards'. child stewards may
+  skip a duplicate review on a clean first pass if junior authorizes it.
+  the combined review can catch a producer sending single-quoted text where
+  its consumer expects a JSON object, or one branch undoing another branch's
+  cutoff in a shared query.
+  junior requires the team to run the accepted revisions together and verify the
+  business scenarios before calling the branches ready.
+  with one steward, junior leaves the rework critic to steward. for direct
+  `poteto` work, junior runs one outcome critic.
+
+### junior examples
+
+coordinate a monitoring and ticket publishing loop in one repository:
+
+```text
+/junior Coordinate production monitoring and dry-run ticket publishing in this repo.
+Each actionable discrepancy should produce one ticket preview. Other rows should produce none.
+The evaluator owns that decision and emits JSON. The publisher previews only rows marked actionable.
+Use separate dev test slots. Do not create live tickets or change staging or production.
+Verify both tracks together with an actionable row and a row that should be skipped.
+```
+
+junior can give each track its own steward worktree and record the payload and
+test slots in `shared-context.md`. checking both together catches a
+producer that emits an invalid payload or a publisher that previews every row.
+
+check shared behavior before assigning work:
+
+```text
+/junior Check that the dashboard and import tool reject the same invalid dates.
+The shared validation package owns the date rules.
+Check both callers before assigning work. Leave any changes for review.
+```
+
+coordinate a feature across repositories:
+
+```text
+/junior Coordinate ticket export across the Support Dashboard and Tickets API repositories.
+Keep existing export columns and enforce queue permissions in the API.
+Verify the download as an allowed user and a denied user. Leave the changes for review.
+```
+
+read the [Junior guide](./docs/guide/12-junior.md) for more examples and how to switch layers.
 
 ## steward supervisor
 
 [steward](./agents/steward.agent.md) is a custom addition by
 [@doublexmax](https://github.com/doublexmax) for `pstack-copilot`, not available in upstream
 [`cursor/plugins` `pstack`](https://github.com/cursor/plugins/tree/main/pstack).
-`poteto-mode` handles individual engineering tasks. Steward owns the outcome
-inside one session and directs [`poteto-worker`](./agents/poteto-worker.agent.md)
+`poteto-mode` handles individual engineering tasks. steward owns one workstream
+outcome inside one session and directs [`poteto-worker`](./agents/poteto-worker.agent.md)
 subagents and `poteto-mode` project sessions to complete it.
 
 ### run steward
@@ -200,41 +280,6 @@ keep the verified totals, replace the chart with a one-page pdf, and show me one
 
 read the [Steward guide](./docs/guide/11-steward.md) for the full architecture,
 five end-to-end workflows, layer-switching commands, and common pitfalls.
-
-## junior coordinator
-
-Give `/junior` the business scenarios, architectural pillars, and limits
-that related workstreams share. You do not need to split the work or request
-multiple sessions up front. Junior checks current behavior before assigning
-work. If the scenarios already pass, it reports the evidence without assigning
-work. If there's one bounded fix, it can go straight to `poteto-mode`. Use
-`/steward` when one session can own the whole outcome.
-
-When related workstreams need separate owners, Junior briefs the Stewards,
-records their shared contract in `shared-context.md`, and verifies that the
-accepted branches or revisions work together.
-
-In the GitHub Copilot App, send `/junior` or select the `junior` agent for
-separate sessions or cross-repository work. For one checkout, run
-`copilot --agent junior` or `pstack --agent junior` in the terminal.
-
-Ask Junior to check shared behavior before assigning work:
-
-```text
-/junior Check that the dashboard and import tool reject the same invalid dates.
-The shared validation package owns the date rules.
-Check both callers before assigning work. Leave any changes for review.
-```
-
-Ask Junior to coordinate work across repositories:
-
-```text
-/junior Coordinate ticket export across the Support Dashboard and Tickets API repositories.
-Keep existing export columns and enforce queue permissions in the API.
-Verify the download as an allowed user and a denied user. Leave the changes for review.
-```
-
-Read the [Junior guide](./docs/guide/12-junior.md) for more examples and how to switch layers.
 
 ## usage
 
@@ -343,7 +388,7 @@ the full rules and playbooks live in [`skills/poteto-mode/SKILL.md`](./skills/po
 | [`/show-me-your-work`](./skills/show-me-your-work/SKILL.md) | you want a reviewable decision trail. logs decisions to a tsv you can commit. |
 | [`/double`](./skills/double/SKILL.md) | you want an independent supervisor session to check factual claims and test edits against real session artifacts, preferring a different model vendor family from your configured pool. custom to `pstack-copilot` by [@doublexmax](https://github.com/doublexmax), not in upstream pstack. |
 | [`/steward`](./skills/steward/SKILL.md) | you want a manual alignment manager with standing responsibilities for outcome, context and capability, production commitments, and confidence. it gathers relevant context and reports gaps or capability limits early. it bounds worker production across repo and non-repo work and runs a pre-handback rework critic from your configured `arena cross-judge pool`, preferring a different model vendor family. custom to `pstack-copilot` by [@doublexmax](https://github.com/doublexmax), not in upstream pstack. |
-| [`/junior`](./skills/junior/SKILL.md) | A question or outcome spans related workstreams and needs shared architectural direction. |
+| [`/junior`](./skills/junior/SKILL.md) | related workstreams need to meet the same business scenarios and architectural pillars. junior coordinates their owners through `shared-context.md` and runs one combined alignment review from a cross-vendor critic pool. custom to `pstack-copilot` by [@doublexmax](https://github.com/doublexmax), not in upstream pstack. |
 | [`/create-verification-skill`](./skills/create-verification-skill/SKILL.md) | your project has no scripted way to prove app behavior. generates a project-local verify skill with a feature map, for any language or platform. |
 | [`/maintain-verification-skill`](./skills/maintain-verification-skill/SKILL.md) | your verify skill's feature map has drifted from the app. source wave + one live pass, at most one PR of proven corrections. |
 | [`/unslop`](./skills/unslop/SKILL.md) | you're cleaning up writing or a code diff. prose path removes AI tells; code path is the old deslop pass. |
